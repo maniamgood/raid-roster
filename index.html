@@ -67,8 +67,9 @@
   .shared-label { font-size:13px; color:var(--muted); padding:6px 12px; border:1px solid var(--border); border-radius:6px; white-space:nowrap; }
   .topbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; padding:15px 18px; background:var(--panel); border:1px solid var(--border); border-radius:12px; }
   .month-control { display:flex; align-items:center; gap:12px; }
-  .month-control label { color:var(--muted); font-size:14px; white-space:nowrap; }
-  #monthInput { width:175px; }
+  .month-caption { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .month-navigation { display:flex; align-items:center; gap:8px; }
+  #currentMonth { min-width:116px; text-align:center; font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .autosave-hint { color:var(--muted); font-size:13px; }
   .spacer { flex:1; }
   .tabs { display:flex; gap:28px; border-bottom:1px solid var(--border); margin-bottom:24px; }
@@ -180,8 +181,9 @@
     .board-intro h2 { font-size:26px; }
     .shared-label { display:none; }
     .topbar { padding:14px; gap:12px; }
-    .month-control { flex:1; }
-    #monthInput { flex:1; width:145px; }
+    .month-control { flex:1 1 100%; flex-wrap:wrap; }
+    .month-navigation { flex:1; gap:6px; }
+    #currentMonth { flex:1; min-width:100px; }
     .topbar > .spacer,.autosave-hint { display:none; }
     .topbar > button { flex:1; }
     .stats { grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
@@ -232,7 +234,14 @@
       <span class="shared-label">公會共用出團表</span>
     </div>
     <div class="topbar">
-      <div class="month-control"><label for="monthInput">出團月份</label><input type="month" id="monthInput"></div>
+      <div class="month-control">
+        <span class="month-caption">出團月份</span>
+        <div class="month-navigation" role="group" aria-label="切換出團月份">
+          <button class="ghost small" data-month-step="-1" disabled>上個月</button>
+          <output id="currentMonth" aria-live="polite">讀取中…</output>
+          <button class="ghost small" data-month-step="1" disabled>下個月</button>
+        </div>
+      </div>
       <div class="spacer"></div><span class="autosave-hint">變更會自動儲存</span>
       <button class="ghost" id="saveBtn">儲存變更</button>
       <button id="addPlayerBtn">＋ 新增成員</button>
@@ -292,6 +301,7 @@ let S = { month: "", players: [], raids: [] };
 let tab = "roster";
 let selectedDate = "";
 let pending = 0;
+let monthChanging = false;
 const saveTimers = {};
 const dirty = new Set();
 let uidCounter = 0;
@@ -337,14 +347,13 @@ async function apiPost(payload){
 /* ---------- 載入 ---------- */
 async function load(){
   if (pending > 0 || dirty.size || document.activeElement.matches("input,select") || document.getElementById("modal").classList.contains("open")) return;
+  const monthAtStart = S.month;
   setStatus("同步中…", "saving");
   try {
     const r = await apiGet();
     if (!r.ok) { setStatus("載入失敗", "err"); return; }
-    if (pending > 0 || dirty.size || document.activeElement.matches("input,select")) return;
+    if (pending > 0 || dirty.size || S.month !== monthAtStart || document.activeElement.matches("input,select")) return;
     S = r.state || S;
-    const mi = document.getElementById("monthInput");
-    if (S.month) mi.value = S.month;
     render();
     setStatus("已同步", "ok");
   } catch (e) {
@@ -407,17 +416,43 @@ async function saveAll(){
   const results = await Promise.all(ids.map(id => { const p = playerById(id); return p ? savePlayerNow(p) : false; }));
   toast(results.every(Boolean) ? "所有變更已儲存" : "部分變更尚未儲存，請重試");
 }
-function setMonthNow(m){
+function renderMonthControl(){
+  document.getElementById("currentMonth").textContent = S.month ? monthLabel(S.month) : "讀取中…";
+  document.querySelectorAll("[data-month-step]").forEach(button => { button.disabled = !S.month || monthChanging; });
+  document.querySelector(".month-navigation").setAttribute("aria-busy",String(monthChanging));
+}
+function stepMonth(offset){
+  if (!S.month || monthChanging) return;
+  const [year,month] = S.month.split("-").map(Number);
+  const next = new Date(year,month-1+offset,1);
+  return setMonthNow(next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0"));
+}
+async function setMonthNow(m){
+  if (monthChanging || m === S.month) return;
+  const previous = S.month;
+  monthChanging = true;
+  S.month = m;
   pending++;
-  apiPost({ op:"setMonth", month: m }).then(r => {
+  render();
+  setStatus("切換月份…","saving");
+  try {
+    const r = await apiPost({ op:"setMonth", month:m });
+    if (!r.ok) throw new Error(r.error || "未知錯誤");
+    setStatus(pending > 1 ? "儲存中…" : "已同步",pending > 1 ? "saving" : "ok");
+  } catch (error) {
+    S.month = previous;
+    toast("切換月份失敗："+error.message);
+    setStatus("切換失敗","err");
+  } finally {
     pending--;
-    if (!r.ok) toast("切換失敗：" + (r.error || "未知錯誤"));
-    else { S.month = m; render(); }
-  }).catch(() => { pending--; toast("連線失敗"); });
+    monthChanging = false;
+    render();
+  }
 }
 
 /* ---------- 渲染 ---------- */
 function render(){
+  renderMonthControl();
   const scroll = document.querySelector(".table-scroll");
   const position = scroll ? [scroll.scrollLeft,scroll.scrollTop] : [0,0];
   const attendance = tab === "attendance";
@@ -648,6 +683,8 @@ function openDay(dk){
 
 /* ---------- 事件 ---------- */
 document.addEventListener("click", function(e){
+  const monthButton = e.target.closest("[data-month-step]");
+  if (monthButton) { stepMonth(Number(monthButton.dataset.monthStep)); return; }
   // tab
   const tb = e.target.closest("[data-tab]");
   if (tb) {
@@ -762,8 +799,6 @@ document.addEventListener("click", function(e){
 });
 
 document.addEventListener("change", function(e){
-  // 月份
-  if (e.target.id === "monthInput") { setMonthNow(e.target.value); return; }
   // 成員暱稱
   const pf = e.target.closest("[data-pid]");
   if (pf) {
