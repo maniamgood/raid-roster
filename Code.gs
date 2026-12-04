@@ -10,6 +10,7 @@
  *        - 誰可以存取：任何人
  *   5. 複製產生的「網頁應用程式 URL」，貼到 index.html 頂端的 HARDCODED_URL
  *   6.（選填）設團長 PIN：專案設定 → 指令碼屬性 → 新增 LEADER_PIN = 你要的密碼
+ *       （不設 PIN = 所有人都有團長權限，平等編輯）
  */
 
 const SHEET_PLAYERS = 'Players';
@@ -48,7 +49,7 @@ function defaultMonth() {
 
 function doGet(e) {
   const pin = (e && e.parameter && e.parameter.pin) || '';
-  const isLeader = !!leaderPin() && pin === leaderPin();
+  const isLeader = !leaderPin() || pin === leaderPin();
   return json({ ok: true, leader: isLeader, state: readState(!isLeader) });
 }
 
@@ -72,7 +73,7 @@ function handle(b) {
   const op = b.op || '';
   const me = b.me || '';
   const pin = b.pin || '';
-  const isLeader = !!leaderPin() && pin === leaderPin();
+  const isLeader = !leaderPin() || pin === leaderPin();
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const playersSh = ensureSheet(ss, SHEET_PLAYERS, true);

@@ -251,10 +251,6 @@
       <label>我是</label>
       <select id="meSelect"></select>
       <button class="ghost small" id="newMeBtn" title="第一次來？建立你自己的區塊">＋ 建立我的區塊</button>
-      <div class="seg" id="modeSeg">
-        <button id="modeMember" class="active">團員</button>
-        <button id="modeLeader">團長</button>
-      </div>
       <div class="spacer"></div>
       <button id="saveBtn">💾 儲存</button>
       <button class="ghost small" id="themeBtn">🌙 深色</button>
@@ -315,7 +311,7 @@ const ROLE_ORDER = ["坦克","治療","近戰","遠程"];
 let SCRIPT_URL = "";
 let S = { month: "", players: [], raids: [] };
 let me = localStorage.getItem("me") || "";
-let pin = localStorage.getItem("pin") || "";
+let pin = "";
 let leader = false;
 let tab = "roster";
 let selectedDate = "";
@@ -380,7 +376,6 @@ async function load(){
     if (!r.ok) { setStatus("載入失敗", "err"); return; }
     S = r.state || S;
     leader = r.leader;
-    updateModeUI();
     const mi = document.getElementById("monthInput");
     if (S.month) mi.value = S.month;
     mi.disabled = !leader;
@@ -815,9 +810,6 @@ document.addEventListener("click", function(e){
     render();
     return;
   }
-  // 模式切換
-  if (e.target.closest("#modeMember")) { memberMode(); return; }
-  if (e.target.closest("#modeLeader")) { tryLeaderMode(); return; }
   // 手動儲存
   if (e.target.closest("#saveBtn")) { saveAll(); return; }
   // 主題
@@ -900,35 +892,6 @@ document.addEventListener("input", function(e){
     return;
   }
 });
-
-/* ---------- 模式切換 ---------- */
-function updateModeUI(){
-  document.getElementById("modeMember").classList.toggle("active", !leader);
-  document.getElementById("modeLeader").classList.toggle("active", leader);
-}
-function memberMode(){
-  pin = "";
-  localStorage.removeItem("pin");
-  leader = false;
-  updateModeUI();
-  load();
-}
-async function tryLeaderMode(){
-  if (leader) return;
-  const p = prompt("輸入團長 PIN\n（團長需先在 Apps Script → 專案設定 → 指令碼屬性 設定 LEADER_PIN）");
-  if (p === null) return;
-  pin = p.trim();
-  await load();
-  if (leader) {
-    localStorage.setItem("pin", pin);
-    toast("已切換為團長模式");
-  } else {
-    toast("PIN 錯誤，或尚未設定 LEADER_PIN");
-    pin = "";
-    localStorage.removeItem("pin");
-    updateModeUI();
-  }
-}
 
 /* ---------- 啟動 ---------- */
 (function init(){
