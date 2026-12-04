@@ -53,7 +53,9 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ok:false,error:'格式錯誤'});
     lock.waitLock(10000);
-    return json(handle(body));
+    const result = handle(body);
+    SpreadsheetApp.flush();
+    return json(result);
   } catch (error) { return json({ok:false,error:'操作失敗，請稍後重試'}); }
   finally { if (lock.hasLock()) lock.releaseLock(); }
 }

@@ -22,16 +22,25 @@ class Sheet {
   }
 }
 function backend() {
+  const events = [];
+  let locked = false;
   const sheets = { Players: new Sheet([['id', 'data']]), Raids: new Sheet([['id', 'data']]), Meta: new Sheet([['2026-12']]) };
   const ss = { getSheetByName: name => sheets[name], insertSheet: name => (sheets[name] = new Sheet()), getSpreadsheetTimeZone: () => 'Asia/Taipei' };
   const context = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush: () => events.push('flush') },
+    LockService: { getScriptLock: () => ({ waitLock() { locked = true; events.push('lock'); }, hasLock: () => locked, releaseLock() { locked = false; events.push('release'); } }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: body => ({ setMimeType: () => JSON.parse(body) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'test-secret-with-at-least-32-characters' }) },
     Utilities: { formatDate: date => date.toISOString().slice(0, 7) }
   });
   vm.runInContext(source, context);
-  return { sheets, call: body => context.handle(body), player: id => JSON.parse(sheets.Players.rows.find(row => row[0] === id)[1]) };
+  return { sheets, events, post: body => context.doPost({ postData: { contents: JSON.stringify(body) } }), call: body => context.handle(body), player: id => JSON.parse(sheets.Players.rows.find(row => row[0] === id)[1]) };
 }
+test('pending spreadsheet writes are flushed before the script lock is released', () => {
+  const { post, events } = backend();
+  assert(post({ op: 'setMonth', month: '2027-01' }).ok);
+  assert.deepEqual(events, ['lock', 'flush', 'release']);
+});
 test('month writes reject NaN and force Sheets plain-text formatting', () => {
   const { sheets, call } = backend();
   assert(!call({ op: 'setMonth', month: 'NaN-NaN' }).ok);
