@@ -237,6 +237,42 @@
     .attendance-page > div button { flex:1; }
     .att .has-raids { min-width:120px; }
   }
+
+  .roster-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:6px 0 14px; font-weight:600; }
+  .roster-table-scroll { max-height:76vh; }
+  .roster-table { width:100%; min-width:1160px; border-spacing:0; border-collapse:separate; font-size:14px; }
+  .roster-table th,.roster-table td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle; }
+  .roster-table th { position:sticky; top:0; z-index:2; background:var(--panel2); color:var(--muted); font-weight:500; white-space:nowrap; }
+  .roster-table .roster-member { position:sticky; left:0; z-index:1; width:214px; min-width:214px; max-width:214px; background:var(--panel2); padding:12px; border-right:1px solid var(--border); }
+  .roster-table th.roster-member { z-index:3; }
+  .roster-table .char-row { display:table-row; border:0; padding:0; }
+  .roster-table .field label { display:none; }
+  .roster-table input,.roster-table select { min-height:38px; padding:7px 9px; border-radius:6px; font-size:14px; }
+  .roster-table select { padding-right:28px; }
+  .roster-table [data-field=last],.roster-table [data-field=first] { min-width:88px; }
+  .roster-table [data-field=class] { min-width:112px; }
+  .roster-table [data-field=spec] { min-width:145px; }
+  .roster-table [data-field=ilvl] { min-width:65px; width:72px; }
+  .roster-table [data-field=raid] { min-width:65px; }
+  .roster-table [data-field=name] { font-weight:600; }
+  .roster-member-actions { display:flex; gap:6px; margin-top:8px; }
+  .roster-table .small { font-size:14px; padding:5px 7px; white-space:nowrap; }
+  .roster-table .roster-role { text-align:center; }
+  .roster-table .role-badge { padding:3px 8px; font-size:13px; }
+  .roster-table .roster-updated { min-width:100px; width:100px; }
+  .roster-table .updated { display:block; margin:0; font-size:12px; }
+  .roster-table tbody+tbody tr:first-child td { border-top:2px solid var(--border); }
+  .roster-table .empty-player { height:90px; }
+  .roster-conflict td { color:var(--amber); background:var(--amber-bg); }
+  .roster-scroll-hint { margin-top:12px; }
+  .member-indicator { display:inline-block; width:7px; height:7px; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(-45deg); margin-right:2px; flex-shrink:0; }
+  [aria-expanded=true]>.member-indicator { transform:rotate(45deg); }
+  .member-summary,.member-heading { cursor:pointer; }
+  @media(max-width:640px) {
+    .roster-table .roster-member { min-width:180px; max-width:180px; width:180px; }
+    .roster-member-actions { flex-wrap:wrap; }
+    .roster-table input,.roster-table select { font-size:16px; }
+  }
 </style>
 </head>
 <body>
@@ -332,12 +368,12 @@ const ROLE_ORDER = ["坦克","治療","近戰","遠程"];
 let SCRIPT_URL = "";
 let S = { month: "", players: [], raids: [] };
 let tab = "roster";
+let renderedTab = "";
 let selectedDate = "";
 let attendanceSearch = "";
 let attendanceDate = "";
 let attendanceOnlyAvailable = false;
 let attendancePage = 0;
-let attendanceCollapseDefault = null;
 const attendanceExpanded = new Set();
 const attendanceCollapsed = new Set();
 const ATTENDANCE_PAGE_SIZE = 25;
@@ -625,12 +661,13 @@ async function setMonthNow(m){
 function render(){
   renderMonthControl();
   const scroll = document.querySelector(".table-scroll");
-  const position = scroll ? [scroll.scrollLeft,scroll.scrollTop] : [0,0];
+  const position = scroll && renderedTab === tab ? [scroll.scrollLeft,scroll.scrollTop] : [0,0];
   const attendance = tab === "attendance";
   document.getElementById("boardTitle").textContent = attendance ? "出席表" : "角色名單";
-  document.getElementById("boardDescription").textContent = attendance ? "確認大家的時間，一起安排下一場出團。" : "整理夥伴與角色，為下一場冒險做好準備。";
+  document.getElementById("boardDescription").textContent = attendance ? "確認大家的時間，一起安排下一場出團。" : "所有成員與角色明細集中顯示，可直接編輯欄位。";
   document.getElementById("view").setAttribute("aria-labelledby",attendance ? "attendanceTab" : "rosterTab");
   if (attendance) renderAttendance(); else renderRoster();
+  renderedTab = tab;
   const nextScroll = document.querySelector(".table-scroll");
   if (nextScroll) { nextScroll.scrollLeft = position[0]; nextScroll.scrollTop = position[1]; }
 }
@@ -652,39 +689,42 @@ function renderRoster(){
   let html = '<div class="stats">' + stats.map(([label,count,unit]) => '<div class="stat"><div class="k">'+label+'</div><div class="v">'+count+'<small>'+unit+'</small></div></div>').join("") + '</div>';
   if (Object.keys(classes).length) html += '<div class="class-summary">' + CLASSES.filter(k => classes[k]).map(k => '<span>'+esc(k)+'<b>'+classes[k]+'</b></span>').join("") + '</div>';
   if (!S.players.length) html += '<div class="empty-state"><strong>第一位夥伴，從這裡開始</strong><p>點「＋ 新增成員」，再加入你的角色。</p></div>';
-  S.players.forEach(p => {
-    const count = (p.characters||[]).length;
-    html += '<section class="player" data-player="'+esc(p.id)+'"><div class="player-head">';
-    html += '<span class="player-avatar" aria-hidden="true">'+esc(Array.from(p.name||"夥伴")[0])+'</span>';
-    html += '<span class="player-name"><input type="text" aria-label="成員暱稱" data-pid="'+esc(p.id)+'" data-field="name" value="'+esc(p.name)+'" placeholder="輸入成員暱稱"></span>';
-    html += '<span class="character-count">'+count+' 隻角色</span>';
-    html += '<span data-player-state="'+esc(p.id)+'" class="updated'+(isStale(p)?" stale":"")+'">'+(dirty.has(p.id)?"尚未儲存":(isStale(p)?"待更新 · ":"更新於 ")+fmtTime(p.updatedAt))+'</span>';
-    html += '<button class="danger small" data-delplayer="'+esc(p.id)+'">刪除成員</button></div><div class="player-body">';
-    if (conflicts.has(p.id)) html += '<p class="hint">其他人已更新或刪除此成員，請先保留你的修改，再載入最新版本。 <button class="ghost small" data-copyplayer="'+esc(p.id)+'">複製目前內容</button> <button class="ghost small" data-reloadplayer="'+esc(p.id)+'">載入最新版本</button></p>';
-    (p.characters||[]).forEach(c => { html += renderCharRow(p,c); });
-    if (!count) html += '<p class="empty-characters">尚未登記角色，新增第一隻角色吧。</p>';
-    html += '<button class="ghost small add-character" data-addchar="'+esc(p.id)+'">＋ 新增角色</button></div></section>';
-  });
+  if (S.players.length) {
+    html += '<div class="roster-caption"><span>全員角色明細</span><span class="muted">'+S.players.length+' 位成員 · '+totalChars+' 隻角色</span></div>';
+    html += '<div class="table-scroll roster-table-scroll" role="region" aria-label="全員角色明細，可左右捲動" tabindex="0"><table class="roster-table"><thead><tr>'+['成員','姓','名','職業','天賦','定位','裝等','出團','更新','角色操作'].map((label,index) => '<th scope="col"'+(!index?' class="roster-member"':'')+'>'+label+'</th>').join('')+'</tr></thead>';
+    S.players.forEach(p => {
+      const characters = p.characters||[];
+      html += '<tbody data-player="'+esc(p.id)+'">';
+      if (characters.length) characters.forEach((c,index) => { html += renderCharRow(p,c,index,characters.length); });
+      else html += '<tr class="empty-player">'+renderRosterMember(p,1)+'<td colspan="7" class="muted">尚未登記角色</td>'+renderRosterUpdated(p,1)+'<td class="muted">—</td></tr>';
+      if (conflicts.has(p.id)) html += '<tr class="roster-conflict"><td colspan="10">其他人已更新或刪除此成員，請先保留你的修改，再載入最新版本。 <button class="ghost small" data-copyplayer="'+esc(p.id)+'">複製目前內容</button> <button class="ghost small" data-reloadplayer="'+esc(p.id)+'">載入最新版本</button></td></tr>';
+      html += '</tbody>';
+    });
+    html += '</table></div><p class="hint roster-scroll-hint">左右捲動可查看其他欄位。</p>';
+  }
   v.innerHTML = html;
 }
-
-function renderCharRow(p, c){
-  const specs = CLASS_SPECS[c.class] || [];
-  const curSpec = specs.includes(c.spec) ? c.spec : "";
-  let html = '<div class="char-row" data-char="' + esc(c.id) + '">';
-  html += '<div class="field"><label>姓</label><input aria-label="角色姓氏" type="text" data-charid="' + esc(c.id) + '" data-field="last" value="' + esc(c.last) + '"' + '></div>';
-  html += '<div class="field"><label>名</label><input aria-label="角色名字" type="text" data-charid="' + esc(c.id) + '" data-field="first" value="' + esc(c.first) + '"' + '></div>';
-  html += '<div class="field"><label>職業</label><select aria-label="職業" data-charid="' + esc(c.id) + '" data-field="class"' + '>' +
-    (CLASSES.includes(c.class)?'':'<option value="" selected>請選擇職業</option>') + CLASSES.map(k => '<option value="' + k + '"' + (c.class===k?" selected":"") + '>' + k + '</option>').join("") + '</select></div>';
-  html += '<div class="field"><label>天賦</label><select aria-label="天賦" data-charid="' + esc(c.id) + '" data-field="spec"' + '>' +
-    (curSpec?'':'<option value="" selected>請選擇天賦</option>') + specs.map(s => '<option value="' + s + '"' + (curSpec===s?" selected":"") + '>' + s + '</option>').join("") + '</select></div>';
-  html += '<div class="field"><label>裝等</label><input aria-label="裝等" type="number" min="0" data-charid="' + esc(c.id) + '" data-field="ilvl" value="' + esc(c.ilvl??"") + '"' + '></div>';
-  html += '<div class="field"><label>出團</label><select aria-label="是否出團" data-charid="' + esc(c.id) + '" data-field="raid"' + '>' +
-    '<option value="1"' + (c.raid?" selected":"") + '>是</option><option value="0"' + (c.raid?"":" selected") + '>否</option></select></div>';
+function renderRosterMember(p,count){
+  return '<td class="roster-member" rowspan="'+count+'"><input type="text" aria-label="成員暱稱" data-pid="'+esc(p.id)+'" data-field="name" value="'+esc(p.name)+'" placeholder="輸入成員暱稱"><div class="roster-member-actions"><button class="ghost small" data-addchar="'+esc(p.id)+'">＋ 新增角色</button><button class="danger small" data-delplayer="'+esc(p.id)+'">刪除成員</button></div></td>';
+}
+function renderRosterUpdated(p,count){
+  return '<td class="roster-updated" rowspan="'+count+'"><span data-player-state="'+esc(p.id)+'" class="updated'+(isStale(p)?' stale':'')+'">'+(dirty.has(p.id)?'尚未儲存':(isStale(p)?'待更新 · ':'更新於 ')+fmtTime(p.updatedAt))+'</span></td>';
+}
+function renderCharRow(p,c,index,count){
+  const specs = CLASS_SPECS[c.class]||[], curSpec = specs.includes(c.spec)?c.spec:'';
+  const id = esc(c.id);
+  let html = '<tr class="char-row roster-row" data-char="'+id+'">';
+  if (!index) html += renderRosterMember(p,count);
+  html += '<td><div class="field"><label>姓</label><input aria-label="角色姓氏" type="text" data-charid="'+id+'" data-field="last" value="'+esc(c.last)+'"></div></td>';
+  html += '<td><div class="field"><label>名</label><input aria-label="角色名字" type="text" data-charid="'+id+'" data-field="first" value="'+esc(c.first)+'"></div></td>';
+  html += '<td><div class="field"><label>職業</label><select aria-label="職業" data-charid="'+id+'" data-field="class">'+(CLASSES.includes(c.class)?'':'<option value="" selected>請選擇職業</option>')+CLASSES.map(k => '<option value="'+k+'"'+(c.class===k?' selected':'')+'>'+k+'</option>').join('')+'</select></div></td>';
+  html += '<td><div class="field"><label>天賦</label><select aria-label="天賦" data-charid="'+id+'" data-field="spec">'+(curSpec?'':'<option value="" selected>請選擇天賦</option>')+specs.map(spec => '<option value="'+spec+'"'+(curSpec===spec?' selected':'')+'>'+spec+'</option>').join('')+'</select></div></td>';
   const role = roleOf(c);
-  html += '<span class="role-badge role-' + role + '">' + (role || "未選天賦") + '</span>';
-  html += '<button class="danger small" data-delchar="' + esc(c.id) + '">刪除角色</button>';
-  html += '</div>';
+  html += '<td class="roster-role"><span class="role-badge role-'+role+'">'+(role||'未選天賦')+'</span></td>';
+  html += '<td><div class="field"><label>裝等</label><input aria-label="裝等" type="number" min="0" max="9999" data-charid="'+id+'" data-field="ilvl" value="'+esc(c.ilvl??'')+'"></div></td>';
+  html += '<td><div class="field"><label>出團</label><select aria-label="是否出團" data-charid="'+id+'" data-field="raid"><option value="1"'+(c.raid?' selected':'')+'>是</option><option value="0"'+(c.raid?'':' selected')+'>否</option></select></div></td>';
+  if (!index) html += renderRosterUpdated(p,count);
+  html += '<td><button class="danger small" data-delchar="'+id+'">刪除角色</button></td></tr>';
   return html;
 }
 
@@ -704,7 +744,7 @@ function attendanceGroups(){
 function isAttendanceCollapsed(id,totalCharacters){
   if (attendanceExpanded.has(id)) return false;
   if (attendanceCollapsed.has(id)) return true;
-  return attendanceCollapseDefault == null ? totalCharacters > 20 : attendanceCollapseDefault;
+  return totalCharacters > 20;
 }
 function renderAttendance(){
   const v = document.getElementById("view");
@@ -725,11 +765,12 @@ function renderAttendance(){
     return '<option value="'+date+'"'+(attendanceDate===date?' selected':'')+'>'+Number(m.slice(5))+' 月 '+(i+1)+' 日'+(raidsByDate(date).length?' · '+raidsByDate(date).length+' 團':'')+'</option>';
   }).join('')+'</select></label>';
   html += '<label class="attendance-check"><input type="checkbox" id="attendanceOnlyAvailable"'+(attendanceOnlyAvailable?' checked':'')+(attendanceDate?'':' disabled')+'>只看選定日期可出席</label>';
-  html += '<div class="attendance-actions"><button class="ghost small" data-attendance-collapse="true">全部收合</button><button class="ghost small" data-attendance-collapse="false">全部展開</button>'+(attendanceSearch||attendanceDate||attendanceOnlyAvailable?'<button class="ghost small" id="attendanceReset">清除篩選</button>':'')+'</div></div>';
+  if (attendanceSearch||attendanceDate||attendanceOnlyAvailable) html += '<div class="attendance-actions"><button class="ghost small" id="attendanceReset">清除篩選</button></div>';
+  html += '</div>';
   html += '<div class="attendance-page"><span class="hint">符合 '+groups.length+' 位成員 · '+totalMatchedCharacters+' 隻角色'+(groups.length?'，顯示第 '+(attendancePage*ATTENDANCE_PAGE_SIZE+1)+'–'+Math.min((attendancePage+1)*ATTENDANCE_PAGE_SIZE,groups.length)+' 位':'')+'</span><div><button class="ghost small" data-attendance-page="-1"'+(attendancePage?'':' disabled')+'>上一頁</button><span class="page-number">'+(attendancePage+1)+' / '+pageCount+'</span><button class="ghost small" data-attendance-page="1"'+(attendancePage+1<pageCount?'':' disabled')+'>下一頁</button></div></div>';
   if (!totalCharacters) html += '<p class="hint">尚無出團角色，仍可點日期先安排副本。</p>';
   html += '<div class="hint">點日期查看或新增排團；統計列為全體人數，不受搜尋或分頁影響。同一成員的分身不重複計人數。</div>';
-  html += '<div class="legend"><span class="lg"><span class="sw o">○</span>可以</span><span class="lg"><span class="sw t">△</span>不確定</span><span class="lg"><span class="sw x">×</span>不行</span><span class="lg">展開成員後，點角色格子切換出席</span></div>';
+  html += '<div class="legend"><span class="lg"><span class="sw o">○</span>可以</span><span class="lg"><span class="sw t">△</span>不確定</span><span class="lg"><span class="sw x">×</span>不行</span><span class="lg">點成員姓名查看角色，點角色格子切換出席</span></div>';
   html += '<div class="table-scroll" role="region" aria-label="出席表，可左右捲動" tabindex="0"><table class="att" aria-label="'+esc(monthLabel(m))+'出席表"><thead><tr><th class="col-head">成員／角色</th>';
   const today = dateKey(currentMonth(),new Date().getDate());
   dates.forEach(date => {
@@ -743,17 +784,17 @@ function renderAttendance(){
   pageGroups.forEach(({p,chars}) => {
     const collapsed = isAttendanceCollapsed(p.id,totalCharacters);
     if (collapsed) {
-      html += '<tr class="member-summary"><td class="col-head"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="false">展開 '+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></td>';
+      html += '<tr class="member-summary" data-attendance-member="'+esc(p.id)+'"><td class="col-head"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="false"><span class="member-indicator" aria-hidden="true"></span>'+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></td>';
       dates.forEach(date => {
         const counts = {o:0,t:0,x:0,none:0};
         chars.forEach(c => { const value = c.attendance?.[date]; counts[Object.hasOwn(ATT,value)?value:'none']++; });
         const label = [['o','○'],['t','△'],['x','×']].filter(([key]) => counts[key]).map(([key,symbol]) => symbol+counts[key]).join(' ')||'·';
-        html += '<td><button class="member-day-summary" data-attendance-expand="'+esc(p.id)+'" aria-label="'+esc(p.name||'未命名成員')+' '+date+'，'+counts.o+' 隻角色可以、'+counts.t+' 隻不確定、'+counts.x+' 隻不行，點擊展開">'+label+'</button></td>';
+        html += '<td><button class="member-day-summary" data-attendance-expand="'+esc(p.id)+'" aria-label="'+esc(p.name||'未命名成員')+' '+date+'，'+counts.o+' 隻角色可以、'+counts.t+' 隻不確定、'+counts.x+' 隻不行，點擊查看角色">'+label+'</button></td>';
       });
       html += '</tr>';
       return;
     }
-    html += '<tr><td class="grp" colspan="'+(dates.length+1)+'"><span class="group-name"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="true">收合 '+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></span></td></tr>';
+    html += '<tr class="member-heading" data-attendance-member="'+esc(p.id)+'"><td class="grp" colspan="'+(dates.length+1)+'"><span class="group-name"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="true"><span class="member-indicator" aria-hidden="true"></span>'+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></span></td></tr>';
     chars.forEach(c => {
       html += '<tr><td class="col-head">'+esc(charName(c))+' <span class="muted">'+esc(c.class||'')+'</span></td>';
       dates.forEach(date => {
@@ -879,15 +920,13 @@ function openDay(dk){
 
 /* ---------- 事件 ---------- */
 document.addEventListener("click", function(e){
-  const collapseButton = e.target.closest("[data-attendance-collapse]");
-  if (collapseButton) { attendanceCollapseDefault = collapseButton.dataset.attendanceCollapse === "true"; attendanceExpanded.clear(); attendanceCollapsed.clear(); render(); document.querySelector('[data-attendance-collapse="'+collapseButton.dataset.attendanceCollapse+'"]')?.focus(); return; }
   const memberButton = e.target.closest("[data-attendance-member],[data-attendance-expand]");
   if (memberButton) {
     const id = memberButton.dataset.attendanceMember || memberButton.dataset.attendanceExpand;
     const total = S.players.reduce((n,p) => n+(p.characters||[]).filter(c => c.raid).length,0);
     if (memberButton.dataset.attendanceExpand || isAttendanceCollapsed(id,total)) { attendanceCollapsed.delete(id); attendanceExpanded.add(id); }
     else { attendanceExpanded.delete(id); attendanceCollapsed.add(id); }
-    render(); document.querySelector('[data-attendance-member="'+CSS.escape(id)+'"]')?.focus(); return;
+    render(); document.querySelector('button[data-attendance-member="'+CSS.escape(id)+'"]')?.focus(); return;
   }
   const pageButton = e.target.closest("[data-attendance-page]");
   if (pageButton) { const step = pageButton.dataset.attendancePage; attendancePage += Number(step); render(); (document.querySelector('[data-attendance-page="'+step+'"]:not([disabled])')||document.querySelector('[data-attendance-page]:not([disabled])'))?.focus(); return; }
@@ -1062,7 +1101,7 @@ document.addEventListener("change", function(e){
         const specs = CLASS_SPECS[ch.class] || [];
         if (!specs.includes(ch.spec)) ch.spec = specs[0] || "";
       }
-      if (["class","spec","raid"].includes(f)) render();
+      if (["class","spec","raid"].includes(f)) { render(); document.querySelector('[data-charid="'+CSS.escape(ch.id)+'"][data-field="'+f+'"]')?.focus(); }
       queueSavePlayer(p.id);
     }
     return;
