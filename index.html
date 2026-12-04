@@ -6,285 +6,265 @@
 <title>魔獸永恆服出團表</title>
 <style>
   :root {
-    --bg: #0e1118;
-    --bg2: #141926;
-    --panel: #171c29;
-    --panel2: #1d2332;
-    --border: #272f40;
-    --text: #e9edf6;
-    --muted: #929cb2;
-    --accent: #e3b65a;
-    --accent-ink: #221a06;
-    --accent-soft: rgba(227,182,90,.15);
-    --green: #46d18f;
-    --green-bg: rgba(70,209,143,.14);
-    --amber: #e8ae4a;
-    --amber-bg: rgba(232,174,74,.14);
-    --red: #f07a74;
-    --red-bg: rgba(240,122,116,.14);
-    --role-tank: #5b9cf6;
-    --role-heal: #46d18f;
-    --role-melee: #f08a5c;
-    --role-range: #b28df6;
-    --shadow: 0 10px 30px rgba(0,0,0,.4);
+    color-scheme: dark;
+    --bg:#101319; --bg2:#151a22; --panel:#191f29; --panel2:#202734;
+    --border:#303847; --text:#f1f3f7; --muted:#a6afbf;
+    --accent:#e6bd73; --accent-ink:#241b0c; --accent-soft:rgba(230,189,115,.10);
+    --green:#69d7ad; --green-bg:rgba(105,215,173,.12);
+    --amber:#edc674; --amber-bg:rgba(237,198,116,.12);
+    --red:#f49696; --red-bg:rgba(244,150,150,.09);
+    --role-tank:#82b1ff; --role-heal:#69d7ad; --role-melee:#f0ad82; --role-range:#bca3ee;
+    --shadow:0 8px 30px rgba(0,0,0,.12);
   }
   [data-theme="light"] {
-    --bg: #eef0f5;
-    --bg2: #e5e8ef;
-    --panel: #ffffff;
-    --panel2: #f6f7fb;
-    --border: #dfe3ec;
-    --text: #1c2029;
-    --muted: #6b7484;
-    --accent: #b98a1f;
-    --accent-ink: #ffffff;
-    --accent-soft: rgba(185,138,31,.12);
-    --green: #1f9d62;
-    --green-bg: rgba(31,157,98,.13);
-    --amber: #b07a1c;
-    --amber-bg: rgba(176,122,28,.13);
-    --red: #d64545;
-    --red-bg: rgba(214,69,69,.11);
-    --role-tank: #2f6fd6;
-    --role-heal: #1f9d62;
-    --role-melee: #c0563a;
-    --role-range: #7a5cd6;
-    --shadow: 0 8px 24px rgba(20,28,50,.08);
+    color-scheme:light;
+    --bg:#f2f4f8; --bg2:#e9edf4; --panel:#fff; --panel2:#f6f8fb;
+    --border:#d6dde7; --text:#202b3a; --muted:#59677a;
+    --accent:#946217; --accent-ink:#fff; --accent-soft:rgba(148,98,23,.08);
+    --green:#14754f; --green-bg:rgba(20,117,79,.10);
+    --amber:#8b6416; --amber-bg:rgba(139,100,22,.10);
+    --red:#b63e46; --red-bg:rgba(182,62,70,.07);
+    --role-tank:#366bb6; --role-heal:#14754f; --role-melee:#a24f22; --role-range:#7850ab;
+    --shadow:0 8px 30px rgba(25,40,60,.04);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Segoe UI",sans-serif; font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased; }
+  button,input,select { font:inherit; }
+  button,input,select,a { -webkit-tap-highlight-color:transparent; }
+  button { cursor:pointer; border:1px solid transparent; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:650; line-height:1.5; background:var(--accent); color:var(--accent-ink); transition:background .15s,border-color .15s; }
+  button:hover { filter:brightness(1.08); }
+  button:disabled { cursor:wait; opacity:.6; }
+  button.ghost { background:transparent; color:var(--text); border-color:var(--border); }
+  button.ghost:hover { background:var(--panel2); border-color:var(--muted); filter:none; }
+  button.small { padding:8px 12px; font-size:14px; }
+  button.danger { background:transparent; color:var(--red); border-color:transparent; white-space:nowrap; }
+  button.danger:hover { background:var(--red-bg); border-color:var(--red); filter:none; }
+  button:focus-visible,a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  input,select { min-height:44px; width:100%; background:var(--bg2); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:9px 11px; font-size:15px; transition:border-color .15s; }
+  input::placeholder { color:var(--muted); opacity:.7; }
+  input:focus,select:focus { outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  select { appearance:none; padding-right:32px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238d98aa' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; }
+  header.top { border-bottom:1px solid var(--border); background:var(--bg); }
+  .header-inner { max-width:1480px; margin:auto; padding:21px 32px; display:flex; justify-content:space-between; align-items:center; gap:20px; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand-mark { display:grid; place-items:center; width:44px; height:48px; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); border-radius:12px 12px 18px 18px; }
+  .brand-mark svg { width:25px; height:25px; }
+  header h1 { font-size:18px; letter-spacing:.06em; margin:0; font-weight:700; }
+  .brand-subtitle { font-size:11px; letter-spacing:.23em; color:var(--muted); }
+  .header-actions,.status { display:flex; align-items:center; gap:12px; }
+  .status { font-size:13px; color:var(--muted); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  .dot.ok { background:var(--green); }
+  .dot.saving { background:var(--amber); }
+  .dot.err { background:var(--red); }
+  .wrap { max-width:1480px; margin:auto; padding:38px 32px 80px; }
+  .board-intro { display:flex; align-items:end; justify-content:space-between; gap:20px; margin-bottom:28px; }
+  .eyebrow { font-size:12px; letter-spacing:.17em; color:var(--accent); font-weight:600; }
+  .board-intro h2 { font-size:30px; letter-spacing:.03em; font-weight:650; margin:6px 0; line-height:1.35; }
+  .board-intro p { color:var(--muted); font-size:14px; margin:8px 0 0; }
+  .shared-label { font-size:13px; color:var(--muted); padding:6px 12px; border:1px solid var(--border); border-radius:6px; white-space:nowrap; }
+  .topbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; padding:15px 18px; background:var(--panel); border:1px solid var(--border); border-radius:12px; }
+  .month-control { display:flex; align-items:center; gap:12px; }
+  .month-control label { color:var(--muted); font-size:14px; white-space:nowrap; }
+  #monthInput { width:175px; }
+  .autosave-hint { color:var(--muted); font-size:13px; }
+  .spacer { flex:1; }
+  .tabs { display:flex; gap:28px; border-bottom:1px solid var(--border); margin-bottom:24px; }
+  .tabs button { border-radius:0; border:0; border-bottom:2px solid transparent; padding:10px 2px 14px; color:var(--muted); background:transparent; font-size:16px; }
+  .tabs button:hover { color:var(--text); filter:none; }
+  .tabs button.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+  .stat { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 22px; }
+  .stat .k { color:var(--muted); font-size:14px; }
+  .stat .v { font-variant-numeric:tabular-nums; font-size:32px; font-weight:600; line-height:1.3; margin-top:8px; }
+  .stat .v small { font-size:13px; color:var(--muted); margin-left:7px; font-weight:400; }
+  .stat:nth-child(3) .v { color:var(--role-tank); }
+  .stat:nth-child(4) .v { color:var(--role-heal); }
+  .stat:nth-child(5) .v { color:var(--role-range); }
+  .class-summary { display:flex; flex-wrap:wrap; gap:8px 20px; margin:0 0 28px; padding:0 2px; }
+  .class-summary span { color:var(--muted); font-size:13px; }
+  .class-summary b { margin-left:6px; color:var(--text); font-weight:600; }
+  .player { margin-bottom:18px; border:1px solid var(--border); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); overflow:hidden; }
+  .player-head { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:17px 22px; background:var(--panel2); border-bottom:1px solid var(--border); }
+  .player-avatar { display:grid; place-items:center; flex-shrink:0; width:38px; height:38px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--accent); font-size:16px; }
+  .player-name input { width:180px; min-height:36px; padding:4px 8px; border-color:transparent; background:transparent; font-weight:650; font-size:16px; }
+  .player-name input:hover { border-color:var(--border); }
+  .character-count { font-size:13px; color:var(--muted); }
+  .updated { margin-left:auto; font-size:12px; color:var(--muted); }
+  .updated.stale { color:var(--amber); }
+  .player-body { padding:2px 22px 18px; }
+  .char-row { display:grid; grid-template-columns:minmax(85px,1fr) minmax(85px,1fr) minmax(110px,1.1fr) minmax(140px,1.3fr) 78px 86px 74px auto; align-items:end; gap:12px; padding:18px 0; border-bottom:1px solid var(--border); }
+  .char-row:last-of-type { border-bottom:0; }
+  .field { min-width:0; display:flex; flex-direction:column; gap:7px; }
+  .field label { font-size:14px; color:var(--muted); }
+  .role-badge { display:inline-flex; align-items:center; justify-content:center; align-self:center; padding:4px 10px; border:1px solid currentColor; border-radius:6px; font-size:13px; white-space:nowrap; color:var(--muted); }
+  .role-坦克 { color:var(--role-tank); }
+  .role-治療 { color:var(--role-heal); }
+  .role-近戰 { color:var(--role-melee); }
+  .role-遠程 { color:var(--role-range); }
+  .char-row > .role-badge { align-self:end; margin-bottom:7px; }
+  .char-row > .danger { margin-bottom:2px; }
+  .add-character { margin-top:6px; }
+  .empty-state { text-align:center; border:1px dashed var(--border); border-radius:12px; padding:38px 20px; color:var(--muted); }
+  .empty-state strong { display:block; font-size:18px; font-weight:600; color:var(--text); margin-bottom:8px; }
+  .empty-state p { font-size:14px; margin:0; }
+  .empty-characters { margin:18px 0; color:var(--muted); font-size:14px; }
+  .fullname { font-weight:600; }
+  .muted,.hint { color:var(--muted); font-size:13px; }
+  .hint { margin:4px 0 14px; }
+  .legend { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; font-size:14px; color:var(--muted); margin-bottom:18px; }
+  .legend .lg { display:inline-flex; align-items:center; gap:7px; }
+  .legend .sw { display:grid; place-items:center; width:25px; height:25px; border-radius:5px; font-size:17px; }
+  .legend .sw.o { background:var(--green-bg); color:var(--green); }
+  .legend .sw.t { background:var(--amber-bg); color:var(--amber); }
+  .legend .sw.x { background:var(--red-bg); color:var(--red); }
+  .table-scroll { max-height:72vh; overflow:auto; border:1px solid var(--border); border-radius:12px; background:var(--panel); }
+  table.att { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; }
+  .att th,.att td { border-right:1px solid var(--border); border-bottom:1px solid var(--border); text-align:center; padding:0; font-size:14px; }
+  .att thead th { position:sticky; top:0; background:var(--panel2); z-index:2; height:66px; }
+  .att .col-head { position:sticky; left:0; z-index:1; background:var(--panel); text-align:left; white-space:nowrap; min-width:200px; padding:12px 18px; }
+  .att thead th.col-head { z-index:4; background:var(--panel2); }
+  .att .day-h { padding:0; min-width:48px; font-weight:600; color:var(--text); }
+  .day-button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100%; min-height:66px; padding:8px 0; border:0; border-radius:0; background:transparent; color:inherit; font-size:15px; }
+  .weekday { color:var(--muted); font-size:12px; font-weight:400; }
+  .att .weekend { background:var(--bg2); }
+  .att .today .day-button { box-shadow:inset 0 3px var(--accent); color:var(--accent); }
+  .day-button:hover { background:var(--accent-soft); filter:none; }
+  .att .day-h.meet { color:var(--green); }
+  .att .grp { background:var(--bg2); text-align:left; font-size:13px; color:var(--muted); height:36px; }
+  .group-name { display:block; position:sticky; left:18px; width:fit-content; padding:4px 18px; }
+  .att td.att-cell { min-width:48px; height:48px; }
+  .attendance-button { width:100%; height:48px; border:0; border-radius:0; background:transparent; color:var(--muted); font-size:20px; font-weight:600; padding:0; }
+  .attendance-button:hover { background:var(--accent-soft); outline:1px solid var(--accent); outline-offset:-1px; filter:none; }
+  .att-cell.o { background:var(--green-bg); }
+  .att-cell.t { background:var(--amber-bg); }
+  .att-cell.x { background:var(--red-bg); }
+  .att-cell.o button { color:var(--green); }
+  .att-cell.t button { color:var(--amber); }
+  .att-cell.x button { color:var(--red); }
+  .att tr.stats-row td { background:var(--panel2); color:var(--muted); padding:8px 10px; font-size:13px; }
+  .att tr.stats-row td.meet { background:var(--green-bg); color:var(--green); font-weight:700; }
+  .att tr.stats-row .lab { position:sticky; left:0; z-index:1; text-align:left; white-space:nowrap; padding-left:18px; }
+  .badge { display:inline-block; padding:3px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; color:var(--muted); white-space:nowrap; }
+  .overlay { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(3,7,15,.7); backdrop-filter:blur(5px); }
+  .overlay.open { display:flex; }
+  .modal { width:100%; max-width:720px; max-height:88vh; overflow:auto; padding:28px; border:1px solid var(--border); border-radius:16px; background:var(--panel); box-shadow:var(--shadow); }
+  .modal h2 { margin:0 0 18px; font-size:24px; }
+  .modal h3 { margin:24px 0 12px; font-size:16px; color:var(--muted); }
+  .modal .row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0; }
+  .modal .row select { flex:1 1 200px; width:auto; }
+  .raid-item { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 0; border-top:1px solid var(--border); }
+  .avail-tag { display:inline-block; padding:5px 10px; border:1px solid var(--border); border-radius:6px; background:var(--panel2); font-size:14px; margin:3px; }
+  .setup { max-width:500px; margin:60px auto; padding:28px; border:1px solid var(--border); border-radius:16px; background:var(--panel); }
+  .setup h2 { margin-top:0; }
+  .setup input { margin:10px 0 16px; }
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:60; display:none; width:max-content; max-width:calc(100% - 32px); padding:12px 20px; border:1px solid var(--border); border-radius:10px; background:var(--panel2); font-size:14px; box-shadow:var(--shadow); }
+  @media(max-width:1100px) {
+    .char-row { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .char-row > .role-badge { justify-self:start; }
+    .char-row > .danger { justify-self:end; }
   }
-  header.top {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 22px;
-    background: linear-gradient(180deg, var(--panel2), var(--panel));
-    border-bottom: 1px solid var(--border);
-    position: sticky; top: 0; z-index: 20;
+  @media(max-width:640px) {
+    .header-inner { padding:16px; gap:10px; align-items:start; }
+    .brand { gap:10px; }
+    .brand-mark { width:35px; height:40px; }
+    header h1 { font-size:15px; }
+    .brand-subtitle { font-size:9px; letter-spacing:.16em; }
+    .header-actions { flex-direction:column-reverse; align-items:end; gap:8px; }
+    .header-actions button { padding:4px 9px; min-height:32px; font-size:12px; }
+    .status { font-size:12px; gap:6px; }
+    .wrap { padding:26px 16px 50px; }
+    .board-intro { margin-bottom:22px; }
+    .board-intro h2 { font-size:26px; }
+    .shared-label { display:none; }
+    .topbar { padding:14px; gap:12px; }
+    .month-control { flex:1; }
+    #monthInput { flex:1; width:145px; }
+    .topbar > .spacer,.autosave-hint { display:none; }
+    .topbar > button { flex:1; }
+    .stats { grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
+    .stat { grid-column:span 2; padding:14px; }
+    .stat:nth-child(-n+2) { grid-column:span 3; }
+    .stat .v { font-size:28px; margin-top:4px; }
+    .stat .k { font-size:14px; }
+    .stat .v small { margin-left:4px; }
+    .class-summary { gap:6px 16px; margin-bottom:20px; }
+    .player-head { padding:12px; gap:8px; }
+    .player-name input { width:130px; }
+    .character-count { display:none; }
+    .updated { order:4; width:100%; margin-left:46px; font-size:12px; }
+    .player-head > .danger { margin-left:auto; padding:6px; }
+    .player-body { padding:0 14px 16px; }
+    .char-row { grid-template-columns:repeat(2,minmax(0,1fr)); padding:18px 0; gap:14px 10px; }
+    .att .col-head { min-width:150px; max-width:180px; padding:10px 12px; }
+    .modal { padding:20px; }
+    .legend { gap:10px 14px; }
   }
-  header.top h1 {
-    font-size: 18px; margin: 0; letter-spacing: .4px; font-weight: 800;
-    background: linear-gradient(90deg, var(--text), var(--accent));
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  }
-  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #b6bcc6; }
-  .dot.ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
-  .dot.saving { background: var(--amber); }
-  .dot.err { background: var(--red); }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 20px 70px; }
-  .topbar {
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-    margin-bottom: 16px;
-  }
-  .topbar label { font-size: 12px; color: var(--muted); font-weight: 600; }
-  select, input[type=text], input[type=number], input[type=month], input[type=password] {
-    background: var(--panel2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 10px; font-size: 13px;
-    transition: border-color .15s, box-shadow .15s;
-  }
-  select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  button {
-    background: var(--accent); color: var(--accent-ink);
-    border: none; border-radius: 10px; padding: 8px 14px;
-    font-size: 13px; font-weight: 600; cursor: pointer;
-    transition: filter .15s, transform .05s, border-color .15s, color .15s;
-  }
-  button:hover { filter: brightness(1.08); }
-  button:active { transform: translateY(1px); }
-  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: 500; }
-  button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: none; }
-  button.small { padding: 5px 10px; font-size: 12px; }
-  button.danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
-  button.danger:hover { background: var(--red-bg); filter: none; }
-  .badge {
-    display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 999px;
-    border: 1px solid var(--border); color: var(--muted); background: var(--panel2);
-  }
-  .badge.leader { color: #fff; background: var(--role-tank); border-color: transparent; }
-  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
-  .tabs button {
-    background: transparent; color: var(--muted); border: none; border-radius: 0;
-    padding: 10px 18px; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent;
-  }
-  .tabs button:hover { color: var(--text); filter: none; }
-  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
-
-  /* 模式切換 */
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: var(--panel2); }
-  .seg button { background: transparent; color: var(--muted); border: none; border-radius: 0; padding: 7px 16px; font-weight: 600; }
-  .seg button:hover { filter: none; color: var(--text); }
-  .seg button.active { background: var(--accent); color: var(--accent-ink); }
-
-  /* 統計 */
-  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-  .stat {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
-    padding: 11px 18px; min-width: 78px; box-shadow: var(--shadow);
-  }
-  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; }
-  .stat .v { font-size: 23px; font-weight: 800; line-height: 1.1; }
-  .stat.small .v { font-size: 16px; }
-
-  /* 角色名單 */
-  .player {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 15px;
-    padding: 15px 18px; margin-bottom: 15px; box-shadow: var(--shadow);
-  }
-  .player-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .player-name { font-weight: 800; font-size: 16px; }
-  .player-name input { font-weight: 800; font-size: 16px; width: 180px; }
-  .updated { font-size: 12px; color: var(--muted); margin-left: auto; }
-  .updated.stale { color: var(--red); font-weight: 700; }
-  .char-row {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px; align-items: end;
-    border-top: 1px solid var(--border); padding: 12px 0;
-  }
-  .field { display: flex; flex-direction: column; gap: 4px; }
-  .field input, .field select { width: 100%; }
-  .field label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
-  .char-row .role-badge { align-self: center; justify-self: center; }
-  .role-badge {
-    font-size: 12px; padding: 3px 12px; border-radius: 999px; color: #fff; white-space: nowrap;
-    font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.25);
-  }
-  .role-坦克 { background: var(--role-tank); }
-  .role-治療 { background: var(--role-heal); }
-  .role-近戰 { background: var(--role-melee); }
-  .role-遠程 { background: var(--role-range); }
-  .char-controls { display: flex; gap: 6px; align-items: center; }
-  .fullname { font-weight: 600; }
-  .muted { color: var(--muted); font-size: 12px; }
-  .hint { color: var(--muted); font-size: 12px; margin: 4px 0 12px; }
-
-  /* 圖例 */
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-  .legend .lg { display: inline-flex; align-items: center; gap: 5px; }
-  .legend .sw { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-weight: 800; font-size: 13px; }
-  .legend .sw.o { background: var(--green-bg); color: var(--green); }
-  .legend .sw.t { background: var(--amber-bg); color: var(--amber); }
-  .legend .sw.x { background: var(--red-bg); color: var(--red); }
-
-  /* 出席表 */
-  .table-scroll {
-    overflow-x: auto; background: var(--panel); border: 1px solid var(--border);
-    border-radius: 15px; box-shadow: var(--shadow);
-  }
-  table.att { border-collapse: collapse; width: max-content; min-width: 100%; }
-  .att th, .att td { border: 1px solid var(--border); padding: 9px 8px; font-size: 13px; text-align: center; }
-  .att thead th { position: sticky; top: 0; background: var(--panel2); z-index: 2; }
-  .att th.col-head, .att td.col-head { position: sticky; left: 0; background: var(--panel2); z-index: 1; text-align: left; white-space: nowrap; }
-  .att thead th.col-head { z-index: 3; }
-  .att .day-h { cursor: pointer; user-select: none; min-width: 40px; font-weight: 600; color: var(--muted); }
-  .att .day-h:hover { background: var(--accent-soft); color: var(--accent); }
-  .att .day-h.meet { color: var(--green); }
-  .att .grp { background: var(--bg2); font-size: 12px; color: var(--muted); text-align: left; font-weight: 700; }
-  .att-cell { cursor: pointer; user-select: none; min-width: 40px; height: 34px; font-size: 17px; font-weight: 800; transition: background .12s; }
-  .att-cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .att-cell.o { background: var(--green-bg); color: var(--green); }
-  .att-cell.t { background: var(--amber-bg); color: var(--amber); }
-  .att-cell.x { background: var(--red-bg); color: var(--red); }
-  .att-cell.disabled { cursor: not-allowed; opacity: .55; }
-  .att tr.stats-row td { background: var(--panel); font-size: 12px; color: var(--muted); padding: 7px; }
-  .att tr.stats-row td.meet { background: var(--green-bg); color: var(--green); font-weight: 800; }
-  .att tr.stats-row .lab { text-align: left; white-space: nowrap; font-weight: 600; }
-
-  /* 彈窗 */
-  .overlay {
-    position: fixed; inset: 0; background: rgba(5,8,14,.55); backdrop-filter: blur(2px); z-index: 50;
-    display: none; align-items: center; justify-content: center; padding: 16px;
-  }
-  .overlay.open { display: flex; }
-  .modal {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 17px;
-    padding: 20px 22px; width: 100%; max-width: 620px; max-height: 88vh; overflow-y: auto; box-shadow: var(--shadow);
-  }
-  .modal h2 { margin: 0 0 8px; font-size: 18px; }
-  .modal h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); }
-  .modal .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-  .raid-item { display: flex; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); }
-  .avail-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .avail-tag {
-    font-size: 12px; padding: 3px 11px; border-radius: 999px;
-    background: var(--panel2); border: 1px solid var(--border);
-  }
-  .setup { max-width: 480px; margin: 60px auto; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
-  .setup h2 { margin-top: 0; }
-  .setup input { width: 100%; margin: 8px 0 12px; }
-  #toast {
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-    background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
-    padding: 10px 18px; font-size: 13px; z-index: 60; display: none; box-shadow: var(--shadow);
-  }
-  .spacer { flex: 1; }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>⚔️ 魔獸永恆服出團表</h1>
-  <div class="status">
-    <span id="statusText">讀取中…</span>
-    <span id="statusDot" class="dot"></span>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 3 1 11 14-2 2L5 6V3Zm14 0-3 1-5 6m-3 4-3 4 2 2 5-6M3 17l5 5m8 0 5-5M4 21l2-2m12 0 2 2"/></svg></span>
+      <div><h1>魔獸永恆服出團表</h1><div class="brand-subtitle">ETERNAL · RAID ROSTER</div></div>
+    </div>
+    <div class="header-actions">
+      <div class="status" role="status" aria-live="polite"><span id="statusDot" class="dot"></span><span id="statusText">讀取中…</span></div>
+      <button class="ghost small" id="themeBtn">切換淺色</button>
+    </div>
   </div>
 </header>
 
 <div class="wrap">
   <div id="setup" class="setup" hidden>
     <h2>首次設定</h2>
-    <p class="muted">請貼上 Apps Script 網頁應用程式的網址（由團長提供，或已內建於此檔案可略過）。</p>
+    <p class="muted">請貼上 Apps Script 網頁應用程式的網址（由架設者提供，或已內建於此檔案可略過）。</p>
     <input type="text" id="setupUrl" placeholder="https://script.google.com/macros/s/…/exec">
     <button id="setupSave">儲存並開始</button>
   </div>
 
   <div id="app" hidden>
+    <div class="board-intro">
+      <div><div class="eyebrow">GUILD PLANNER</div><h2 id="boardTitle">角色名單</h2><p id="boardDescription">整理夥伴與角色，為下一場冒險做好準備。</p></div>
+      <span class="shared-label">公會共用出團表</span>
+    </div>
     <div class="topbar">
-      <label>月份</label>
-      <input type="month" id="monthInput">
-      <label>我是</label>
-      <select id="meSelect"></select>
-      <button class="ghost small" id="newMeBtn" title="第一次來？建立你自己的區塊">＋ 建立我的區塊</button>
-      <div class="spacer"></div>
-      <button id="saveBtn">💾 儲存</button>
-      <button class="ghost small" id="themeBtn">🌙 深色</button>
+      <div class="month-control"><label for="monthInput">出團月份</label><input type="month" id="monthInput"></div>
+      <div class="spacer"></div><span class="autosave-hint">變更會自動儲存</span>
+      <button class="ghost" id="saveBtn">儲存變更</button>
+      <button id="addPlayerBtn">＋ 新增成員</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="出團表分頁">
+      <button id="rosterTab" data-tab="roster" role="tab" aria-selected="true" aria-controls="view" class="active">角色名單</button>
+      <button id="attendanceTab" data-tab="attendance" role="tab" aria-selected="false" aria-controls="view">出席表</button>
     </div>
 
-    <div class="tabs">
-      <button data-tab="roster" class="active">角色名單</button>
-      <button data-tab="attendance">出席表</button>
-    </div>
-
-    <div id="view"></div>
+    <div id="view" role="tabpanel" aria-labelledby="rosterTab"></div>
   </div>
 </div>
 
-<div id="modal" class="overlay"><div class="modal" id="modalBody"></div></div>
+<div id="modal" class="overlay"><div class="modal" id="modalBody" role="dialog" aria-modal="true" aria-label="當日排團與出席"></div></div>
 <div id="toast"></div>
 
 <script>
 "use strict";
 
 /* ══════════════════════════════════════════════════════════════
-   團長：把 Apps Script 網址填在下面（部署後貼上），存檔即可。
+   架設者：把 Apps Script 網址填在下面（部署後貼上），存檔即可。
    ══════════════════════════════════════════════════════════════ */
 const HARDCODED_URL = "https://script.google.com/macros/s/AKfycbyaTLYktYsJRNeIU6Weeyjj5iN2LEeRhvNZGdtD7GhhQ0U6e9kv84DgxUxl-ET3Z8-L/exec";
 
 /* ---------- 常數 ---------- */
-const CLASSES = ["戰士","聖騎士","獵人","盜賊","牧師","死亡騎士","薩滿","法師","術士","德魯伊"];
+const CLASSES = ["戰士","聖騎士","獵人","盜賊","牧師","薩滿","法師","術士","德魯伊"];
 const CLASS_SPECS = {
   "戰士":["武器","狂怒","防護"],
   "聖騎士":["神聖","防護","懲戒"],
   "獵人":["野獸控制","射擊","生存"],
   "盜賊":["刺殺","戰鬥","敏銳"],
   "牧師":["戒律","神聖","暗影"],
-  "死亡騎士":["血魄","冰霜","穢邪"],
   "薩滿":["元素","增強","恢復"],
   "法師":["祕法","火焰","冰霜"],
   "術士":["痛苦","惡魔學識","毀滅"],
@@ -296,7 +276,6 @@ const SPEC_ROLE = {
   "野獸控制":"遠程","射擊":"遠程","生存":"遠程",
   "刺殺":"近戰","戰鬥":"近戰","敏銳":"近戰",
   "戒律":"治療","暗影":"遠程",
-  "血魄":"坦克","冰霜":"近戰","穢邪":"近戰",
   "元素":"遠程","增強":"近戰","恢復":"治療",
   "祕法":"遠程","火焰":"遠程","冰霜":"遠程",
   "痛苦":"遠程","惡魔學識":"遠程","毀滅":"遠程",
@@ -310,9 +289,6 @@ const ROLE_ORDER = ["坦克","治療","近戰","遠程"];
 /* ---------- 狀態 ---------- */
 let SCRIPT_URL = "";
 let S = { month: "", players: [], raids: [] };
-let me = localStorage.getItem("me") || "";
-let pin = "";
-let leader = false;
 let tab = "roster";
 let selectedDate = "";
 let pending = 0;
@@ -328,6 +304,7 @@ function daysInMonth(m){ const a = m.split("-").map(Number); return new Date(a[0
 function dateKey(m, d){ const a = m.split("-"); return a[0] + "-" + a[1] + "-" + String(d).padStart(2,"0"); }
 function monthLabel(m){ const a = m.split("-"); return a[0] + " 年 " + a[1] + " 月"; }
 function roleOf(c){ return SPEC_ROLE[c.spec] || ""; }
+function charName(c){ return [c.last,c.first].filter(Boolean).join(" ") || "未命名角色"; }
 function raidsByDate(d){ return S.raids.filter(r => r.date === d); }
 function isStale(p){ return !p.updatedAt || (Date.now() - p.updatedAt) > 14*24*3600*1000; }
 function fmtTime(ts){ if(!ts) return "—"; const d = new Date(ts); return (d.getMonth()+1)+"/"+d.getDate()+" " + String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -343,43 +320,31 @@ function setStatus(txt, cls){
   const d = document.getElementById("statusDot");
   d.className = "dot" + (cls ? " " + cls : "");
 }
-function canEditPlayer(p){
-  if (leader) return true;
-  if (!me) return false;
-  if (p.id !== me) return false;
-  if (p.role === "viewer") return false;
-  return true;
-}
-
-/* ---------- API ---------- */
+/* ---------- API：共用編輯，沿用既有免 PIN 後端 ---------- */
 async function apiGet(){
-  const u = SCRIPT_URL + (SCRIPT_URL.includes("?") ? "&" : "?") + "pin=" + encodeURIComponent(pin);
-  const r = await fetch(u, { method: "GET" });
+  const r = await fetch(SCRIPT_URL, { method:"GET" });
+  if (!r.ok) throw new Error("讀取失敗");
   return r.json();
 }
 async function apiPost(payload){
-  payload.me = me; payload.pin = pin;
   const r = await fetch(SCRIPT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(payload)
+    method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(payload)
   });
+  if (!r.ok) throw new Error("儲存失敗");
   return r.json();
 }
 
 /* ---------- 載入 ---------- */
 async function load(){
-  if (pending > 0) return;
+  if (pending > 0 || dirty.size || document.activeElement.matches("input,select") || document.getElementById("modal").classList.contains("open")) return;
   setStatus("同步中…", "saving");
   try {
     const r = await apiGet();
     if (!r.ok) { setStatus("載入失敗", "err"); return; }
+    if (pending > 0 || dirty.size || document.activeElement.matches("input,select")) return;
     S = r.state || S;
-    leader = r.leader;
     const mi = document.getElementById("monthInput");
     if (S.month) mi.value = S.month;
-    mi.disabled = !leader;
-    if (!S.players.some(p => p.id === me)) { me = ""; localStorage.removeItem("me"); }
     render();
     setStatus("已同步", "ok");
   } catch (e) {
@@ -389,19 +354,22 @@ async function load(){
 
 /* ---------- 儲存 ---------- */
 function savePlayerNow(p){
+  dirty.add(p.id);
   pending++;
   setStatus("儲存中…", "saving");
   p.updatedAt = Date.now();
-  apiPost({ op:"savePlayer", id: p.id, data: p }).then(r => {
+  return apiPost({ op:"savePlayer", id: p.id, data: p }).then(r => {
     pending--;
     if (!r.ok) { toast("儲存失敗：" + (r.error || "未知錯誤")); setStatus("儲存失敗", "err"); }
-    else { dirty.delete(p.id); setStatus("已同步", "ok"); }
-  }).catch(() => { pending--; setStatus("連線失敗", "err"); });
+    else { dirty.delete(p.id); setStatus(pending ? "儲存中…" : "已同步", pending ? "saving" : "ok"); }
+    return !!r.ok;
+  }).catch(() => { pending--; setStatus("連線失敗", "err"); return false; });
 }
 function queueSavePlayer(id){
   dirty.add(id);
   clearTimeout(saveTimers[id]);
   saveTimers[id] = setTimeout(() => {
+    delete saveTimers[id];
     const p = playerById(id);
     if (p) savePlayerNow(p);
   }, 120);
@@ -423,7 +391,7 @@ function deleteRaidNow(id){
   }).catch(() => { pending--; toast("連線失敗"); });
 }
 function deletePlayerNow(id){
-  if (!confirm("確定刪除這個成員區塊？")) return;
+  if (!confirm("確定刪除成員「" + (playerById(id)?.name || "未命名") + "」及其所有角色與出席紀錄？")) return;
   pending++;
   apiPost({ op:"deletePlayer", id: id }).then(r => {
     pending--;
@@ -431,12 +399,13 @@ function deletePlayerNow(id){
     else { S.players = S.players.filter(x => x.id !== id); render(); }
   }).catch(() => { pending--; toast("連線失敗"); });
 }
-function saveAll(){
+async function saveAll(){
+  if (pending) { toast("變更仍在儲存中，請稍候"); return; }
   Object.keys(saveTimers).forEach(k => { clearTimeout(saveTimers[k]); delete saveTimers[k]; });
   const ids = Array.from(dirty);
   if (!ids.length) { toast("沒有未儲存的變更"); return; }
-  ids.forEach(id => { const p = playerById(id); if (p) savePlayerNow(p); });
-  toast("已儲存");
+  const results = await Promise.all(ids.map(id => { const p = playerById(id); return p ? savePlayerNow(p) : false; }));
+  toast(results.every(Boolean) ? "所有變更已儲存" : "部分變更尚未儲存，請重試");
 }
 function setMonthNow(m){
   pending++;
@@ -449,103 +418,65 @@ function setMonthNow(m){
 
 /* ---------- 渲染 ---------- */
 function render(){
-  renderMeSelect();
-  if (tab === "roster") renderRoster(); else renderAttendance();
-}
-
-function renderMeSelect(){
-  const sel = document.getElementById("meSelect");
-  const prev = sel.value || me;
-  sel.innerHTML = '<option value="">— 選擇你自己 —</option>' +
-    S.players.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name || "(未命名)") + '</option>').join("");
-  if (prev && S.players.some(p => p.id === prev)) sel.value = prev;
+  const scroll = document.querySelector(".table-scroll");
+  const position = scroll ? [scroll.scrollLeft,scroll.scrollTop] : [0,0];
+  const attendance = tab === "attendance";
+  document.getElementById("boardTitle").textContent = attendance ? "出席表" : "角色名單";
+  document.getElementById("boardDescription").textContent = attendance ? "確認大家的時間，一起安排下一場出團。" : "整理夥伴與角色，為下一場冒險做好準備。";
+  document.getElementById("view").setAttribute("aria-labelledby",attendance ? "attendanceTab" : "rosterTab");
+  if (attendance) renderAttendance(); else renderRoster();
+  const nextScroll = document.querySelector(".table-scroll");
+  if (nextScroll) { nextScroll.scrollLeft = position[0]; nextScroll.scrollTop = position[1]; }
 }
 
 function renderRoster(){
   const v = document.getElementById("view");
-  const totalChars = S.players.reduce((n,p) => n + (p.characters||[]).length, 0);
-  const roleCount = { "坦克":0, "治療":0, "近戰":0, "遠程":0 };
-  const classCount = {};
+  const totalChars = S.players.reduce((n,p) => n + (p.characters||[]).length,0);
+  const roles = {"坦克":0,"治療":0,"近戰":0,"遠程":0};
+  const classes = {};
   S.players.forEach(p => (p.characters||[]).forEach(c => {
-    if (roleOf(c)) roleCount[roleOf(c)]++;
-    if (c.class) classCount[c.class] = (classCount[c.class]||0)+1;
+    const role = roleOf(c);
+    if (role) roles[role]++;
+    if (CLASSES.includes(c.class)) classes[c.class] = (classes[c.class]||0)+1;
   }));
-  const dps = (roleCount["近戰"]||0) + (roleCount["遠程"]||0);
-
-  let html = '';
-  html += '<div class="stats">';
-  html += '<div class="stat"><div class="k">總人數</div><div class="v">' + S.players.length + '</div></div>';
-  html += '<div class="stat"><div class="k">角色數</div><div class="v">' + totalChars + '</div></div>';
-  html += '<div class="stat small"><div class="k">坦克</div><div class="v">' + (roleCount["坦克"]||0) + '</div></div>';
-  html += '<div class="stat small"><div class="k">治療</div><div class="v">' + (roleCount["治療"]||0) + '</div></div>';
-  html += '<div class="stat small"><div class="k">輸出</div><div class="v">' + dps + '</div></div>';
-  html += '</div>';
-
-  if (Object.keys(classCount).length) {
-    html += '<div class="stats">';
-    Object.keys(classCount).sort().forEach(k => {
-      html += '<div class="stat small"><div class="k">' + esc(k) + '</div><div class="v">' + classCount[k] + '</div></div>';
-    });
-    html += '</div>';
-  }
-
-  if (!S.players.length) {
-    html += '<p class="hint">還沒有成員區塊。你可以直接按上方「＋ 建立我的區塊」建立自己的區塊。</p>';
-  }
-
+  const stats = [
+    ["公會夥伴",S.players.length,"人"],["登記角色",totalChars,"隻"],
+    ["坦克",roles["坦克"],"隻"],["治療",roles["治療"],"隻"],["輸出",roles["近戰"]+roles["遠程"],"隻"]
+  ];
+  let html = '<div class="stats">' + stats.map(([label,count,unit]) => '<div class="stat"><div class="k">'+label+'</div><div class="v">'+count+'<small>'+unit+'</small></div></div>').join("") + '</div>';
+  if (Object.keys(classes).length) html += '<div class="class-summary">' + CLASSES.filter(k => classes[k]).map(k => '<span>'+esc(k)+'<b>'+classes[k]+'</b></span>').join("") + '</div>';
+  if (!S.players.length) html += '<div class="empty-state"><strong>第一位夥伴，從這裡開始</strong><p>點「＋ 新增成員」，再加入你的角色。</p></div>';
   S.players.forEach(p => {
-    const edit = canEditPlayer(p);
-    html += '<div class="player" data-player="' + esc(p.id) + '">';
-    html += '<div class="player-head">';
-    html += '<span class="player-name">' + (edit
-      ? '<input type="text" data-pid="' + esc(p.id) + '" data-field="name" value="' + esc(p.name) + '" placeholder="輸入暱稱">'
-      : esc(p.name || "(未命名)")) + '</span>';
-    if (leader) {
-      html += '<select data-pid="' + esc(p.id) + '" data-field="role" class="small">' +
-        ["member","leader","viewer"].map(r => '<option value="' + r + '"' + (p.role===r?" selected":"") + '>' + ({member:"成員",leader:"團長",viewer:"僅檢視"}[r]) + '</option>').join("") +
-        '</select>';
-    } else {
-      html += '<span class="badge' + (p.role==="leader"?" leader":"") + '">' + ({member:"成員",leader:"團長",viewer:"僅檢視"}[p.role]||"成員") + '</span>';
-    }
-    html += '<span class="updated' + (isStale(p)?" stale":"") + '">更新 ' + fmtTime(p.updatedAt) + '</span>';
-    if (leader) html += '<button class="danger small" data-delplayer="' + esc(p.id) + '">刪除</button>';
-    html += '</div>';
-
-    (p.characters||[]).forEach(c => {
-      html += renderCharRow(p, c, edit);
-    });
-
-    if (edit) {
-      html += '<button class="ghost small" data-addchar="' + esc(p.id) + '">＋ 新增角色</button>';
-    } else if (!(p.characters||[]).length) {
-      html += '<span class="muted">（尚無角色）</span>';
-    }
-    html += '</div>';
+    const count = (p.characters||[]).length;
+    html += '<section class="player" data-player="'+esc(p.id)+'"><div class="player-head">';
+    html += '<span class="player-avatar" aria-hidden="true">'+esc(Array.from(p.name||"夥伴")[0])+'</span>';
+    html += '<span class="player-name"><input type="text" aria-label="成員暱稱" data-pid="'+esc(p.id)+'" data-field="name" value="'+esc(p.name)+'" placeholder="輸入成員暱稱"></span>';
+    html += '<span class="character-count">'+count+' 隻角色</span>';
+    html += '<span class="updated'+(isStale(p)?" stale":"")+'">'+(isStale(p)?"待更新 · ":"更新於 ")+fmtTime(p.updatedAt)+'</span>';
+    html += '<button class="danger small" data-delplayer="'+esc(p.id)+'">刪除成員</button></div><div class="player-body">';
+    (p.characters||[]).forEach(c => { html += renderCharRow(p,c); });
+    if (!count) html += '<p class="empty-characters">尚未登記角色，新增第一隻角色吧。</p>';
+    html += '<button class="ghost small add-character" data-addchar="'+esc(p.id)+'">＋ 新增角色</button></div></section>';
   });
-
-  if (leader) {
-    html += '<button id="addPlayerBtn">＋ 新增成員</button>';
-  }
-
   v.innerHTML = html;
 }
 
-function renderCharRow(p, c, edit){
+function renderCharRow(p, c){
   const specs = CLASS_SPECS[c.class] || [];
   const curSpec = specs.includes(c.spec) ? c.spec : (specs[0] || "");
   let html = '<div class="char-row" data-char="' + esc(c.id) + '">';
-  html += '<div class="field"><label>名</label><input type="text" data-charid="' + esc(c.id) + '" data-field="first" value="' + esc(c.first) + '"' + (edit?"":" disabled") + '></div>';
-  html += '<div class="field"><label>姓</label><input type="text" data-charid="' + esc(c.id) + '" data-field="last" value="' + esc(c.last) + '"' + (edit?"":" disabled") + '></div>';
-  html += '<div class="field"><label>職業</label><select data-charid="' + esc(c.id) + '" data-field="class"' + (edit?"":" disabled") + '>' +
+  html += '<div class="field"><label>姓</label><input aria-label="角色姓氏" type="text" data-charid="' + esc(c.id) + '" data-field="last" value="' + esc(c.last) + '"' + '></div>';
+  html += '<div class="field"><label>名</label><input aria-label="角色名字" type="text" data-charid="' + esc(c.id) + '" data-field="first" value="' + esc(c.first) + '"' + '></div>';
+  html += '<div class="field"><label>職業</label><select aria-label="職業" data-charid="' + esc(c.id) + '" data-field="class"' + '>' +
     CLASSES.map(k => '<option value="' + k + '"' + (c.class===k?" selected":"") + '>' + k + '</option>').join("") + '</select></div>';
-  html += '<div class="field"><label>天賦</label><select data-charid="' + esc(c.id) + '" data-field="spec"' + (edit?"":" disabled") + '>' +
+  html += '<div class="field"><label>天賦</label><select aria-label="天賦" data-charid="' + esc(c.id) + '" data-field="spec"' + '>' +
     specs.map(s => '<option value="' + s + '"' + (curSpec===s?" selected":"") + '>' + s + '</option>').join("") + '</select></div>';
-  html += '<div class="field"><label>裝等</label><input type="number" min="0" data-charid="' + esc(c.id) + '" data-field="ilvl" value="' + esc(c.ilvl||"") + '"' + (edit?"":" disabled") + '></div>';
-  html += '<div class="field"><label>出團</label><select data-charid="' + esc(c.id) + '" data-field="raid"' + (edit?"":" disabled") + '>' +
+  html += '<div class="field"><label>裝等</label><input aria-label="裝等" type="number" min="0" data-charid="' + esc(c.id) + '" data-field="ilvl" value="' + esc(c.ilvl||"") + '"' + '></div>';
+  html += '<div class="field"><label>出團</label><select aria-label="是否出團" data-charid="' + esc(c.id) + '" data-field="raid"' + '>' +
     '<option value="1"' + (c.raid?" selected":"") + '>是</option><option value="0"' + (c.raid?"":" selected") + '>否</option></select></div>';
   const role = roleOf(c);
   html += '<span class="role-badge role-' + role + '">' + (role || "未選天賦") + '</span>';
-  if (edit) html += '<button class="danger small" data-delchar="' + esc(c.id) + '" title="刪除此角色">🗑 刪除</button>';
+  html += '<button class="danger small" data-delchar="' + esc(c.id) + '">刪除角色</button>';
   html += '</div>';
   return html;
 }
@@ -560,7 +491,7 @@ function renderAttendance(){
   S.players.forEach(p => (p.characters||[]).forEach(c => { if (c.raid) rows.push({p, c}); }));
 
   if (!rows.length) {
-    v.innerHTML = '<p class="hint">沒有設為「出團：是」的角色。請先到「角色名單」把角色設為出團。</p>';
+    v.innerHTML = '<div class="empty-state"><strong>還沒有出團角色</strong><p>到「角色名單」新增角色，並將「出團」設為「是」。</p></div>';
     return;
   }
 
@@ -571,13 +502,16 @@ function renderAttendance(){
     '<span class="lg"><span class="sw x">×</span>不行</span>' +
     '<span class="lg">點格子循環切換，再點一下清空</span>' +
     '</div>';
-  html += '<div class="table-scroll"><table class="att">';
+  html += '<div class="table-scroll" role="region" aria-label="每月出席表，可左右捲動" tabindex="0"><table class="att" aria-label="'+esc(monthLabel(m))+'出席表">';
   html += '<thead><tr><th class="col-head">角色</th>';
   for (let d = 1; d <= days; d++) {
     const dk = dateKey(m, d);
     const avail = countAvail(dk);
     const meet = raidsByDate(dk).some(r => r.size <= avail.o);
-    html += '<th class="day-h' + (meet?" meet":"") + '" data-date="' + dk + '">' + d + '</th>';
+    const weekday = new Date(m+"-"+String(d).padStart(2,"0")+"T12:00:00").getDay();
+    const now = new Date();
+    const today = dateKey(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),now.getDate());
+    html += '<th scope="col" class="day-h'+(meet?" meet":"")+([0,6].includes(weekday)?" weekend":"")+(dk===today?" today":"")+'"><button class="day-button" data-date="'+dk+'" aria-label="查看 '+dk+' 排團">'+d+'<span class="weekday">'+["日","一","二","三","四","五","六"][weekday]+'</span></button></th>';
   }
   html += '</tr></thead><tbody>';
 
@@ -585,15 +519,15 @@ function renderAttendance(){
   S.players.forEach(p => {
     const chars = (p.characters||[]).filter(c => c.raid);
     if (!chars.length) return;
-    html += '<tr><td class="grp" colspan="' + (days+1) + '">' + esc(p.name || "(未命名)") + '</td></tr>';
+    html += '<tr><td class="grp" colspan="' + (days+1) + '">' + '<span class="group-name">'+esc(p.name || "(未命名)")+'</span>' + '</td></tr>';
     chars.forEach(c => {
-      const edit = canEditPlayer(p);
-      html += '<tr><td class="col-head">' + esc(c.first) + ' ' + esc(c.last) +
+      html += '<tr><td class="col-head">' + esc(charName(c)) +
         ' <span class="muted">' + esc(c.class || "") + '</span></td>';
       for (let d = 1; d <= days; d++) {
         const dk = dateKey(m, d);
         const val = (c.attendance||{})[dk] || "";
-        html += '<td class="att-cell ' + (val?val:"") + (edit?"":" disabled") + '" data-charid="' + esc(c.id) + '" data-date="' + dk + '">' + (val?ATT[val].sym:"") + '</td>';
+        const status = ATT[val] || {sym:"·",label:"未填"};
+        html += '<td class="att-cell '+(ATT[val]?val:"")+'"><button class="attendance-button" data-charid="'+esc(c.id)+'" data-date="'+dk+'" aria-label="'+esc(charName(c))+" "+dk+" "+status.label+'，點擊切換">'+status.sym+'</button></td>';
       }
       html += '</tr>';
     });
@@ -659,21 +593,21 @@ function openDay(dk){
     if (ch.raid && (ch.attendance||{})[dk] === "o") avail.push({p, ch});
   }));
 
-  let html = '<h2>📅 ' + dk + '</h2>';
+  let html = '<h2>' + esc(dk) + '</h2>';
 
-  html += '<h3 style="font-size:14px">排團</h3>';
+  html += '<h3>排團</h3>';
   if (!raids.length) html += '<p class="muted">這天還沒有排團。</p>';
   raids.forEach(r => {
     html += '<div class="raid-item"><span class="fullname">' + esc(r.dungeon) + '</span>' +
       '<span class="badge">' + esc(r.size) + ' 人</span>' +
       (r.note ? '<span class="muted">' + esc(r.note) + '</span>' : '') +
-      (leader ? '<button class="danger small" data-delraid="' + esc(r.id) + '">刪除</button>' : '') +
+      '<button class="danger small" data-delraid="' + esc(r.id) + '">刪除排團</button>' +
       '</div>';
   });
 
-  if (leader) {
+  {
     html += '<div class="row">' +
-      '<select id="raidDungeon">' +
+      '<select id="raidDungeon" aria-label="副本">' +
         '<optgroup label="團隊副本">' + RAID_DUNGEONS.map(d => '<option>' + d + '</option>').join("") + '</optgroup>' +
         '<optgroup label="60 級地城">' + DUNGEONS_60.map(d => '<option>' + d + '</option>').join("") + '</optgroup>' +
         '<option value="__custom">自訂副本…</option>' +
@@ -684,18 +618,19 @@ function openDay(dk){
       '</div>';
   }
 
-  html += '<h3 style="font-size:14px">可出席（' + avail.length + '）</h3>';
+  html += '<h3>可出席角色（' + avail.length + '）</h3>';
   if (!avail.length) html += '<p class="muted">目前沒人填 ○。</p>';
   else {
     ROLE_ORDER.forEach(role => {
       const list = avail.filter(a => roleOf(a.ch) === role);
       if (!list.length) return;
       html += '<div style="margin-bottom:6px"><span class="role-badge role-' + role + '">' + role + '</span> ' +
-        list.map(a => '<span class="avail-tag">' + esc(a.ch.first) + ' ' + esc(a.ch.last) + ' <span class="muted">(' + esc(a.p.name) + ')</span></span>').join(" ") +
+        list.map(a => '<span class="avail-tag">' + esc(charName(a.ch)) + ' <span class="muted">(' + esc(a.p.name) + ')</span></span>').join(" ") +
         '</div>';
     });
   }
 
+  html += '<div class="row"><button class="ghost" data-close>關閉</button></div>';
   document.getElementById("modalBody").innerHTML = html;
   document.getElementById("modal").classList.add("open");
   const sz = document.getElementById("raidSize");
@@ -717,16 +652,16 @@ document.addEventListener("click", function(e){
   const tb = e.target.closest("[data-tab]");
   if (tb) {
     tab = tb.dataset.tab;
-    document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b === tb));
+    document.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("active",b===tb); b.setAttribute("aria-selected",String(b===tb)); });
     render();
     return;
   }
   // 日期
-  const dh = e.target.closest("[data-date].day-h");
+  const dh = e.target.closest(".day-button[data-date]");
   if (dh) { openDay(dh.dataset.date); return; }
   // 出席格
-  const cell = e.target.closest(".att-cell");
-  if (cell && !cell.classList.contains("disabled")) {
+  const cell = e.target.closest(".attendance-button");
+  if (cell) {
     const chid = cell.dataset.charid, dk = cell.dataset.date;
     let p = null, ch = null;
     S.players.some(pp => (pp.characters||[]).some(cc => { if (cc.id === chid) { p = pp; ch = cc; return true; } return false; }));
@@ -758,6 +693,8 @@ document.addEventListener("click", function(e){
   if (dc) {
     S.players.some(p => {
       if ((p.characters||[]).some(c => c.id === dc.dataset.delchar)) {
+        const character = p.characters.find(c => c.id === dc.dataset.delchar);
+        if (!confirm("確定刪除角色「"+charName(character)+"」及其出席紀錄？")) return true;
         p.characters = p.characters.filter(c => c.id !== dc.dataset.delchar);
         render();
         queueSavePlayer(p.id);
@@ -770,21 +707,11 @@ document.addEventListener("click", function(e){
   // 刪除成員
   const dp = e.target.closest("[data-delplayer]");
   if (dp) { deletePlayerNow(dp.dataset.delplayer); return; }
-  // 建立自己的區塊（新成員，自助）
-  if (e.target.closest("#newMeBtn")) {
-    const name = prompt("輸入你的暱稱，建立你自己的區塊：");
-    if (!name || !name.trim()) return;
-    const p = { id: uid("p"), name: name.trim(), role: "member", updatedAt: Date.now(), characters: [] };
-    S.players.push(p);
-    me = p.id;
-    localStorage.setItem("me", me);
-    savePlayerNow(p);
-    render();
-    return;
-  }
-  // 新增成員
+  // 新增成員：共用編輯，不需要選擇身分。
   if (e.target.closest("#addPlayerBtn")) {
-    const p = { id: uid("p"), name:"", role:"member", updatedAt: Date.now(), characters:[] };
+    const name = prompt("輸入成員暱稱：");
+    if (!name || !name.trim()) return;
+    const p = { id:uid("p"), name:name.trim(), updatedAt:Date.now(), characters:[] };
     S.players.push(p);
     render();
     savePlayerNow(p);
@@ -818,7 +745,7 @@ document.addEventListener("click", function(e){
     const next = cur === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem("theme", next);
-    e.target.closest("#themeBtn").textContent = next === "dark" ? "☀️ 淺色" : "🌙 深色";
+    e.target.closest("#themeBtn").textContent = next === "dark" ? "切換淺色" : "切換深色";
     return;
   }
   // 首次設定
@@ -836,15 +763,8 @@ document.addEventListener("click", function(e){
 
 document.addEventListener("change", function(e){
   // 月份
-  if (e.target.id === "monthInput" && leader) { setMonthNow(e.target.value); return; }
-  // 我是誰
-  if (e.target.id === "meSelect") {
-    me = e.target.value;
-    if (me) localStorage.setItem("me", me); else localStorage.removeItem("me");
-    render();
-    return;
-  }
-  // 玩家欄位（名稱/角色權限）
+  if (e.target.id === "monthInput") { setMonthNow(e.target.value); return; }
+  // 成員暱稱
   const pf = e.target.closest("[data-pid]");
   if (pf) {
     const p = playerById(pf.dataset.pid);
@@ -899,10 +819,9 @@ document.addEventListener("input", function(e){
   if (theme === "dark" || theme === "light") {
     document.documentElement.setAttribute("data-theme", theme);
   } else {
-    const light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-    document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
+    document.documentElement.setAttribute("data-theme","dark");
   }
-  document.getElementById("themeBtn").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀️ 淺色" : "🌙 深色";
+  document.getElementById("themeBtn").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "切換淺色" : "切換深色";
 
   SCRIPT_URL = HARDCODED_URL || localStorage.getItem("scriptUrl") || "";
   if (!SCRIPT_URL) {
