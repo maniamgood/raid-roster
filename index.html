@@ -404,7 +404,7 @@ function queueSavePlayer(id){
   saveTimers[id] = setTimeout(() => {
     const p = playerById(id);
     if (p) savePlayerNow(p);
-  }, 400);
+  }, 120);
 }
 function saveRaidNow(raid){
   pending++;
@@ -911,7 +911,7 @@ document.addEventListener("input", function(e){
   }
   document.getElementById("app").hidden = false;
   load();
-  setInterval(load, 20000);
+  setInterval(load, 10000);
 })();
 </script>
 </body>
