@@ -204,6 +204,39 @@
     .modal { padding:20px; }
     .legend { gap:10px 14px; }
   }
+
+  .attendance-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:14px; margin-bottom:14px; }
+  .attendance-toolbar > label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:14px; }
+  .attendance-toolbar input[type=search] { min-width:0; font-size:16px; }
+  .attendance-toolbar .attendance-search { flex:1 1 210px; max-width:330px; }
+  .attendance-toolbar .attendance-check { display:flex; flex-direction:row; align-items:center; align-self:center; gap:8px; }
+  .attendance-check input { width:18px; min-height:18px; height:18px; accent-color:var(--accent); }
+  .attendance-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .attendance-page { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .attendance-page .hint { margin:0; }
+  .page-number { font-size:14px; color:var(--muted); padding:0 12px; }
+  .att thead th { vertical-align:top; }
+  .att .has-raids { min-width:126px; }
+  .day-button { justify-content:flex-start; }
+  .day-raids { display:flex; flex-direction:column; gap:5px; width:100%; max-width:144px; padding:4px 6px; }
+  .day-raid-label { display:block; white-space:normal; overflow-wrap:anywhere; padding:5px 6px; border-radius:5px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:500; line-height:1.4; }
+  .day-raid-state { display:block; color:var(--amber); font-size:12px; }
+  .day-raid-state:empty { display:none; }
+  .day-raid-note { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
+  .member-toggle { display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; padding:5px 0; border:0; background:transparent; color:var(--text); font-size:14px; text-align:left; }
+  .member-toggle:hover { color:var(--accent); filter:none; }
+  .member-toggle .muted { display:block; font-weight:400; }
+  .member-day-summary { width:100%; min-height:48px; background:var(--bg2); border:0; border-radius:0; color:var(--text); font-size:14px; padding:4px; white-space:nowrap; }
+  .member-day-summary:hover { background:var(--accent-soft); filter:none; }
+  .attendance-empty { height:72px; color:var(--muted); text-align:left!important; padding:16px!important; }
+  @media(max-width:640px) {
+    .attendance-toolbar > label,.attendance-toolbar .attendance-search { flex:1 1 100%; max-width:none; }
+    .attendance-actions { width:100%; }
+    .attendance-actions button { flex:1; }
+    .attendance-page > div { display:flex; align-items:center; width:100%; }
+    .attendance-page > div button { flex:1; }
+    .att .has-raids { min-width:120px; }
+  }
 </style>
 </head>
 <body>
@@ -230,8 +263,8 @@
 
   <div id="app" hidden>
     <div class="board-intro">
-      <div><div class="eyebrow">GUILD PLANNER</div><h2 id="boardTitle">角色名單</h2><p id="boardDescription">整理夥伴與角色，為下一場冒險做好準備。</p></div>
-      <span class="shared-label">公會共用出團表</span>
+      <div><div class="eyebrow">RAID PLANNER</div><h2 id="boardTitle">角色名單</h2><p id="boardDescription">整理夥伴與角色，為下一場冒險做好準備。</p></div>
+      <span class="shared-label">共用出團表</span>
     </div>
     <div class="topbar">
       <div class="month-control">
@@ -300,6 +333,14 @@ let SCRIPT_URL = "";
 let S = { month: "", players: [], raids: [] };
 let tab = "roster";
 let selectedDate = "";
+let attendanceSearch = "";
+let attendanceDate = "";
+let attendanceOnlyAvailable = false;
+let attendancePage = 0;
+let attendanceCollapseDefault = null;
+const attendanceExpanded = new Set();
+const attendanceCollapsed = new Set();
+const ATTENDANCE_PAGE_SIZE = 25;
 let pending = 0;
 let monthChanging = false;
 let loading = false;
@@ -605,7 +646,7 @@ function renderRoster(){
     if (CLASSES.includes(c.class)) classes[c.class] = (classes[c.class]||0)+1;
   }));
   const stats = [
-    ["公會夥伴",S.players.length,"人"],["登記角色",totalChars,"隻"],
+    ["參與成員",S.players.length,"人"],["登記角色",totalChars,"隻"],
     ["坦克",roles["坦克"],"隻"],["治療",roles["治療"],"隻"],["輸出",roles["近戰"]+roles["遠程"],"隻"]
   ];
   let html = '<div class="stats">' + stats.map(([label,count,unit]) => '<div class="stat"><div class="k">'+label+'</div><div class="v">'+count+'<small>'+unit+'</small></div></div>').join("") + '</div>';
@@ -647,91 +688,92 @@ function renderCharRow(p, c){
   return html;
 }
 
+function attendanceGroups(){
+  const searchKey = value => String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/\s+/g,"");
+  const query = searchKey(attendanceSearch);
+  return S.players.map(p => {
+    const memberMatches = searchKey(p.name).includes(query);
+    const chars = (p.characters||[]).filter(c => {
+      if (!c.raid) return false;
+      if (attendanceOnlyAvailable && attendanceDate && c.attendance?.[attendanceDate] !== "o") return false;
+      return !query || memberMatches || [charName(c),c.class,c.spec].some(value => searchKey(value).includes(query));
+    });
+    return {p,chars};
+  }).filter(group => group.chars.length);
+}
+function isAttendanceCollapsed(id,totalCharacters){
+  if (attendanceExpanded.has(id)) return false;
+  if (attendanceCollapsed.has(id)) return true;
+  return attendanceCollapseDefault == null ? totalCharacters > 20 : attendanceCollapseDefault;
+}
 function renderAttendance(){
   const v = document.getElementById("view");
-  const m = normalizeMonth(S.month)||currentMonth();
-  const days = daysInMonth(m);
-
-  // 出席列 = 出團角色
-  const rows = [];
-  S.players.forEach(p => (p.characters||[]).forEach(c => { if (c.raid) rows.push({p, c}); }));
-
-  if (!rows.length) {
-    v.innerHTML = '<div class="empty-state"><strong>還沒有出團角色</strong><p>到「角色名單」新增角色，並將「出團」設為「是」。</p></div>';
-    return;
-  }
-
-  let html = '<div class="hint">' + monthLabel(m) + ' · 點日期看排團；人數依成員計算，分身不重複計入。</div>';
-  html += '<div class="legend">' +
-    '<span class="lg"><span class="sw o">○</span>可以</span>' +
-    '<span class="lg"><span class="sw t">△</span>不確定</span>' +
-    '<span class="lg"><span class="sw x">×</span>不行</span>' +
-    '<span class="lg">點格子循環切換，再點一下清空</span>' +
-    '</div>';
-  html += '<div class="table-scroll" role="region" aria-label="每月出席表，可左右捲動" tabindex="0"><table class="att" aria-label="'+esc(monthLabel(m))+'出席表">';
-  html += '<thead><tr><th class="col-head">角色</th>';
-  for (let d = 1; d <= days; d++) {
-    const dk = dateKey(m, d);
-    const avail = countAvail(dk);
-    const meet = raidsByDate(dk).some(r => r.size <= avail.people);
-    const weekday = new Date(m+"-"+String(d).padStart(2,"0")+"T12:00:00").getDay();
-    const now = new Date();
-    const today = dateKey(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),now.getDate());
-    html += '<th scope="col" class="day-h'+(meet?" meet":"")+([0,6].includes(weekday)?" weekend":"")+(dk===today?" today":"")+'"><button class="day-button" data-date="'+dk+'" aria-label="查看 '+dk+' 排團">'+d+'<span class="weekday">'+["日","一","二","三","四","五","六"][weekday]+'</span></button></th>';
-  }
+  const m = normalizeMonth(S.month)||currentMonth(), days = daysInMonth(m);
+  if (attendanceDate && !attendanceDate.startsWith(m+"-")) { attendanceDate = ""; attendanceOnlyAvailable = false; attendancePage = 0; }
+  const totalCharacters = S.players.reduce((n,p) => n+(p.characters||[]).filter(c => c.raid).length,0);
+  const groups = attendanceGroups(), pageCount = Math.max(1,Math.ceil(groups.length/ATTENDANCE_PAGE_SIZE));
+  attendancePage = Math.max(0,Math.min(attendancePage,pageCount-1));
+  const pageGroups = groups.slice(attendancePage*ATTENDANCE_PAGE_SIZE,(attendancePage+1)*ATTENDANCE_PAGE_SIZE);
+  const dates = attendanceDate ? [attendanceDate] : Array.from({length:days},(_,i) => dateKey(m,i+1));
+  const stats = new Map(dates.map(date => [date,countAvail(date)]));
+  const raids = new Map(dates.map(date => [date,raidsByDate(date)]));
+  const totalMatchedCharacters = groups.reduce((n,group) => n+group.chars.length,0);
+  let html = '<div class="attendance-toolbar">';
+  html += '<label class="attendance-search">搜尋成員或角色<input type="search" id="attendanceSearch" value="'+esc(attendanceSearch)+'" placeholder="成員、角色、職業"></label>';
+  html += '<label>顯示日期<select id="attendanceDate"><option value="">整個月</option>'+Array.from({length:days},(_,i) => {
+    const date = dateKey(m,i+1);
+    return '<option value="'+date+'"'+(attendanceDate===date?' selected':'')+'>'+Number(m.slice(5))+' 月 '+(i+1)+' 日'+(raidsByDate(date).length?' · '+raidsByDate(date).length+' 團':'')+'</option>';
+  }).join('')+'</select></label>';
+  html += '<label class="attendance-check"><input type="checkbox" id="attendanceOnlyAvailable"'+(attendanceOnlyAvailable?' checked':'')+(attendanceDate?'':' disabled')+'>只看選定日期可出席</label>';
+  html += '<div class="attendance-actions"><button class="ghost small" data-attendance-collapse="true">全部收合</button><button class="ghost small" data-attendance-collapse="false">全部展開</button>'+(attendanceSearch||attendanceDate||attendanceOnlyAvailable?'<button class="ghost small" id="attendanceReset">清除篩選</button>':'')+'</div></div>';
+  html += '<div class="attendance-page"><span class="hint">符合 '+groups.length+' 位成員 · '+totalMatchedCharacters+' 隻角色'+(groups.length?'，顯示第 '+(attendancePage*ATTENDANCE_PAGE_SIZE+1)+'–'+Math.min((attendancePage+1)*ATTENDANCE_PAGE_SIZE,groups.length)+' 位':'')+'</span><div><button class="ghost small" data-attendance-page="-1"'+(attendancePage?'':' disabled')+'>上一頁</button><span class="page-number">'+(attendancePage+1)+' / '+pageCount+'</span><button class="ghost small" data-attendance-page="1"'+(attendancePage+1<pageCount?'':' disabled')+'>下一頁</button></div></div>';
+  if (!totalCharacters) html += '<p class="hint">尚無出團角色，仍可點日期先安排副本。</p>';
+  html += '<div class="hint">點日期查看或新增排團；統計列為全體人數，不受搜尋或分頁影響。同一成員的分身不重複計人數。</div>';
+  html += '<div class="legend"><span class="lg"><span class="sw o">○</span>可以</span><span class="lg"><span class="sw t">△</span>不確定</span><span class="lg"><span class="sw x">×</span>不行</span><span class="lg">展開成員後，點角色格子切換出席</span></div>';
+  html += '<div class="table-scroll" role="region" aria-label="出席表，可左右捲動" tabindex="0"><table class="att" aria-label="'+esc(monthLabel(m))+'出席表"><thead><tr><th class="col-head">成員／角色</th>';
+  const today = dateKey(currentMonth(),new Date().getDate());
+  dates.forEach(date => {
+    const day = Number(date.slice(-2)), weekday = new Date(date+'T12:00:00').getDay();
+    const scheduled = raids.get(date), meet = scheduled.some(raid => raid.size <= stats.get(date).people);
+    html += '<th scope="col" class="day-h'+(meet?' meet':'')+([0,6].includes(weekday)?' weekend':'')+(date===today?' today':'')+(scheduled.length?' has-raids':'')+'"><button class="day-button" data-date="'+date+'" aria-label="查看 '+date+' 排團'+esc(scheduled.map(r => '，'+r.dungeon).join(''))+'">'+day+'<span class="weekday">'+['日','一','二','三','四','五','六'][weekday]+'</span>';
+    if (scheduled.length) html += '<span class="day-raids">'+scheduled.map(raid => '<span class="day-raid-label" data-raid-chip="'+esc(raid.id)+'" title="'+esc(raid.dungeon+(raid.note?' · '+raid.note:''))+'">'+esc(raid.dungeon)+(raid.note?'<span class="day-raid-note">'+esc(raid.note.slice(0,36))+(raid.note.length>36?'…':'')+'</span>':'')+'<span class="day-raid-state" data-raid-state="'+esc(raid.id)+'">'+(dirtyRaids.has(raid.id)?'尚未儲存':'')+'</span></span>').join('')+'</span>';
+    html += '</button></th>';
+  });
   html += '</tr></thead><tbody>';
-
-  // 依玩家分組
-  S.players.forEach(p => {
-    const chars = (p.characters||[]).filter(c => c.raid);
-    if (!chars.length) return;
-    html += '<tr><td class="grp" colspan="' + (days+1) + '">' + '<span class="group-name">'+esc(p.name || "(未命名)")+'</span>' + '</td></tr>';
+  pageGroups.forEach(({p,chars}) => {
+    const collapsed = isAttendanceCollapsed(p.id,totalCharacters);
+    if (collapsed) {
+      html += '<tr class="member-summary"><td class="col-head"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="false">展開 '+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></td>';
+      dates.forEach(date => {
+        const counts = {o:0,t:0,x:0,none:0};
+        chars.forEach(c => { const value = c.attendance?.[date]; counts[Object.hasOwn(ATT,value)?value:'none']++; });
+        const label = [['o','○'],['t','△'],['x','×']].filter(([key]) => counts[key]).map(([key,symbol]) => symbol+counts[key]).join(' ')||'·';
+        html += '<td><button class="member-day-summary" data-attendance-expand="'+esc(p.id)+'" aria-label="'+esc(p.name||'未命名成員')+' '+date+'，'+counts.o+' 隻角色可以、'+counts.t+' 隻不確定、'+counts.x+' 隻不行，點擊展開">'+label+'</button></td>';
+      });
+      html += '</tr>';
+      return;
+    }
+    html += '<tr><td class="grp" colspan="'+(dates.length+1)+'"><span class="group-name"><button class="member-toggle" data-attendance-member="'+esc(p.id)+'" aria-expanded="true">收合 '+esc(p.name||'未命名成員')+'<span class="muted">'+chars.length+' 隻角色</span></button></span></td></tr>';
     chars.forEach(c => {
-      html += '<tr><td class="col-head">' + esc(charName(c)) +
-        ' <span class="muted">' + esc(c.class || "") + '</span></td>';
-      for (let d = 1; d <= days; d++) {
-        const dk = dateKey(m, d);
-        const val = (c.attendance||{})[dk] || "";
-        const status = ATT[val] || {sym:"·",label:"未填"};
-        html += '<td class="att-cell '+(ATT[val]?val:"")+'"><button class="attendance-button" data-charid="'+esc(c.id)+'" data-date="'+dk+'" aria-label="'+esc(charName(c))+" "+dk+" "+status.label+'，點擊切換">'+status.sym+'</button></td>';
-      }
+      html += '<tr><td class="col-head">'+esc(charName(c))+' <span class="muted">'+esc(c.class||'')+'</span></td>';
+      dates.forEach(date => {
+        const value = c.attendance?.[date]||'', status = ATT[value]||{sym:'·',label:'未填'};
+        html += '<td class="att-cell '+(Object.hasOwn(ATT,value)?value:'')+'"><button class="attendance-button" data-charid="'+esc(c.id)+'" data-date="'+date+'" aria-label="'+esc(charName(c))+' '+date+' '+status.label+'，點擊切換">'+status.sym+'</button></td>';
+      });
       html += '</tr>';
     });
   });
-
-  // 統計列
-  const statRows = [
-    { lab:"可參加人數", key:"people" },
-    { lab:"可用角色", key:"o" },
-    { lab:"坦克角色", key:"tank" },
-    { lab:"治療角色", key:"heal" },
-    { lab:"輸出角色", key:"dps" },
-    { lab:"不確定", key:"t" },
-    { lab:"不行", key:"x" },
-    { lab:"未填", key:"none" }
-  ];
-  statRows.forEach(sr => {
-    html += '<tr class="stats-row"><td class="lab">' + sr.lab + '</td>';
-    for (let d = 1; d <= days; d++) {
-      const dk = dateKey(m, d);
-      const c = countAvail(dk);
-      let val = "";
-      if (sr.key === "people") val = c.people;
-      else if (sr.key === "o") val = c.o;
-      else if (sr.key === "tank") val = c.tank;
-      else if (sr.key === "heal") val = c.heal;
-      else if (sr.key === "dps") val = c.dps;
-      else if (sr.key === "t") val = c.t;
-      else if (sr.key === "x") val = c.x;
-      else val = c.none;
-      const meet = (sr.key === "people") && raidsByDate(dk).some(r => r.size <= c.people);
-      html += '<td class="' + (meet?"meet":"") + '">' + (val===0?"":val) + '</td>';
-    }
+  if (!groups.length) html += '<tr><td colspan="'+(dates.length+1)+'" class="attendance-empty">'+(totalCharacters?'沒有符合條件的角色，試試清除篩選。':'尚未登記出團角色，可先點日期安排副本。')+'</td></tr>';
+  const statRows = [['全體可參加人數','people'],['全體可用角色','o'],['坦克角色','tank'],['治療角色','heal'],['輸出角色','dps'],['不確定角色','t'],['不行角色','x'],['未填角色','none']];
+  statRows.forEach(([label,key]) => {
+    html += '<tr class="stats-row"><td class="lab">'+label+'</td>';
+    dates.forEach(date => {
+      const count = stats.get(date), meet = key==='people' && raids.get(date).some(r => r.size <= count.people);
+      html += '<td class="'+(meet?'meet':'')+'">'+(count[key]||'')+'</td>';
+    });
     html += '</tr>';
   });
-
-  html += '</tbody></table></div>';
-  v.innerHTML = html;
+  v.innerHTML = html+'</tbody></table></div>';
 }
 
 function countAvail(dk){
@@ -837,6 +879,20 @@ function openDay(dk){
 
 /* ---------- 事件 ---------- */
 document.addEventListener("click", function(e){
+  const collapseButton = e.target.closest("[data-attendance-collapse]");
+  if (collapseButton) { attendanceCollapseDefault = collapseButton.dataset.attendanceCollapse === "true"; attendanceExpanded.clear(); attendanceCollapsed.clear(); render(); document.querySelector('[data-attendance-collapse="'+collapseButton.dataset.attendanceCollapse+'"]')?.focus(); return; }
+  const memberButton = e.target.closest("[data-attendance-member],[data-attendance-expand]");
+  if (memberButton) {
+    const id = memberButton.dataset.attendanceMember || memberButton.dataset.attendanceExpand;
+    const total = S.players.reduce((n,p) => n+(p.characters||[]).filter(c => c.raid).length,0);
+    if (memberButton.dataset.attendanceExpand || isAttendanceCollapsed(id,total)) { attendanceCollapsed.delete(id); attendanceExpanded.add(id); }
+    else { attendanceExpanded.delete(id); attendanceCollapsed.add(id); }
+    render(); document.querySelector('[data-attendance-member="'+CSS.escape(id)+'"]')?.focus(); return;
+  }
+  const pageButton = e.target.closest("[data-attendance-page]");
+  if (pageButton) { const step = pageButton.dataset.attendancePage; attendancePage += Number(step); render(); (document.querySelector('[data-attendance-page="'+step+'"]:not([disabled])')||document.querySelector('[data-attendance-page]:not([disabled])'))?.focus(); return; }
+  if (e.target.closest("#attendanceReset")) { attendanceSearch = ""; attendanceDate = ""; attendanceOnlyAvailable = false; attendancePage = 0; render(); return; }
+
   if (e.target.closest("#copyDayBtn")) {
     const text = daySummary(selectedDate);
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已複製，可貼到 Discord")).catch(() => prompt("請複製出團資訊",text));
@@ -938,6 +994,7 @@ document.addEventListener("click", function(e){
     const raid = { id: uid("r"), date: selectedDate, dungeon: dun, size: sz, note: note };
     S.raids.push(raid);
     saveRaidNow(raid);
+    render();
     openDay(selectedDate);
     return;
   }
@@ -974,6 +1031,9 @@ document.addEventListener("click", function(e){
 });
 
 document.addEventListener("change", function(e){
+  if (e.target.id === "attendanceDate") { attendanceDate = e.target.value; if (!attendanceDate) attendanceOnlyAvailable = false; attendancePage = 0; render(); document.getElementById("attendanceDate").focus(); return; }
+  if (e.target.id === "attendanceOnlyAvailable") { attendanceOnlyAvailable = e.target.checked; attendancePage = 0; render(); document.getElementById("attendanceOnlyAvailable").focus(); return; }
+
   // 成員暱稱
   const pf = e.target.closest("[data-pid]");
   if (pf) {
@@ -1009,7 +1069,20 @@ document.addEventListener("change", function(e){
   }
 });
 
+function applyAttendanceSearch(input){
+  attendanceSearch = input.value; attendancePage = 0;
+  const start = input.selectionStart, end = input.selectionEnd;
+  render();
+  const search = document.getElementById("attendanceSearch");
+  if (search) { search.focus(); search.setSelectionRange(start,end); }
+}
+document.addEventListener("compositionend",event => { if (event.target.id === "attendanceSearch") applyAttendanceSearch(event.target); });
+
 document.addEventListener("input", function(e){
+  if (e.target.id === "attendanceSearch") {
+    if (!e.isComposing) applyAttendanceSearch(e.target);
+    return;
+  }
   // 文字欄位用 debounce 儲存
   const cf = e.target.closest("[data-charid]");
   if (cf && (cf.dataset.field === "first" || cf.dataset.field === "last")) {

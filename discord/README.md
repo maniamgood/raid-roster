@@ -1,6 +1,6 @@
 # Discord 出團報名串接
 
-建議採用「Discord 按鈕報名、網頁看整月」：保留現有 Google 試算表，同一筆出席資料同時供網頁與 Discord 使用。所有公會成員使用相同功能，不分團長、成員或僅檢視。
+建議採用「Discord 按鈕報名、網頁看整月」：保留現有 Google 試算表，同一筆出席資料同時供網頁與 Discord 使用。所有參與成員使用相同功能，不分團長、成員或僅檢視。
 
 先看[可點擊的操作示範](https://maniamgood.github.io/raid-roster/discord/preview.html)；示範使用合成資料，不會修改正式紀錄。
 
@@ -54,11 +54,11 @@ Apps Script v2 的 `setAttendance` 會在伺服器鎖定內只改指定的出席
 
 ## 第二步：建立 Discord App
 
-1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立一個新的公會出團 App。
+1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立一個新的出團 App。
 2. 記下 General Information 的 **Application ID**、**Public Key**。
 3. 在 Bot 頁面取得 **Bot Token**，存在自己的設定中。
-4. 在 Discord 開啟「使用者設定 → 進階 → 開發者模式」，對公會伺服器按右鍵複製 **Server ID**，作為 `DISCORD_GUILD_ID`。
-5. 在 App 的 Installation／OAuth2 設定使用伺服器安裝，選 `bot` 與 `applications.commands`。給 Bot「檢視頻道、傳送訊息、嵌入連結」權限，再用安裝連結加入公會伺服器。
+4. 在 Discord 開啟「使用者設定 → 進階 → 開發者模式」，對Discord 伺服器按右鍵複製 **Server ID**，作為 `DISCORD_SERVER_ID`。
+5. 在 App 的 Installation／OAuth2 設定使用伺服器安裝，選 `bot` 與 `applications.commands`。給 Bot「檢視頻道、傳送訊息、嵌入連結」權限，再用安裝連結加入Discord 伺服器。
 
 這是 HTTP 指令與按鈕 App，不需要開啟 Message Content Intent。若頻道另外限制權限，也要讓 Bot 可以查看、發送及編輯自己的摘要訊息。
 
@@ -76,7 +76,7 @@ cp discord/env.example discord/.dev.vars
 | --- | --- |
 | `DISCORD_APPLICATION_ID` | App 的 Application ID |
 | `DISCORD_PUBLIC_KEY` | App 的 Public Key |
-| `DISCORD_GUILD_ID` | 公會 Server ID |
+| `DISCORD_SERVER_ID` | Discord Server ID |
 | `DISCORD_BOT_TOKEN` | App 的 Bot Token |
 | `DISCORD_BRIDGE_SECRET` | 自訂至少 32 字元的隨機字串 |
 | `APPS_SCRIPT_URL` | 目前 Apps Script 的 `/exec` 部署網址 |
@@ -102,7 +102,7 @@ npx wrangler secret bulk discord/.dev.vars --config discord/wrangler.jsonc
 - 檢查 `/health`：`configured: true` 只代表所需設定已提供，完整功能仍需下列測試。
 - 在 Discord Developer Portal 的 General Information 設定 **Interactions Endpoint URL** 為 `https://你的-worker.workers.dev/interactions`。Discord 會送出已簽章的 PING 進行驗證。
 
-先預覽要註冊的指令，再正式註冊到公會伺服器：
+先預覽要註冊的指令，再正式註冊到Discord 伺服器：
 
 ```sh
 node discord/register-command.mjs

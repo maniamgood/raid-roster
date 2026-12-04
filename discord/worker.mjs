@@ -135,7 +135,7 @@ async function processInteraction(interaction, route, env) {
 export default {
   async fetch(request, env, context) {
     const pathname = new URL(request.url).pathname;
-    if (pathname === '/health' && request.method === 'GET') return json({ service: 'raid-roster-discord', configured: !!(env.DISCORD_PUBLIC_KEY && env.DISCORD_APPLICATION_ID && env.DISCORD_GUILD_ID && env.APPS_SCRIPT_URL && env.DISCORD_BOT_TOKEN && env.DISCORD_BRIDGE_SECRET) });
+    if (pathname === '/health' && request.method === 'GET') return json({ service: 'raid-roster-discord', configured: !!(env.DISCORD_PUBLIC_KEY && env.DISCORD_APPLICATION_ID && env.DISCORD_SERVER_ID && env.APPS_SCRIPT_URL && env.DISCORD_BOT_TOKEN && env.DISCORD_BRIDGE_SECRET) });
     if (pathname !== '/interactions') return json({ error: 'Not found' }, 404);
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
     const body = await request.text();
@@ -144,7 +144,7 @@ export default {
     let interaction;
     try { interaction = JSON.parse(body); } catch { return new Response('Invalid JSON', { status: 400 }); }
     if (interaction.type === 1) return json({ type: 1 });
-    if (!env.DISCORD_GUILD_ID || interaction.guild_id !== env.DISCORD_GUILD_ID || interaction.application_id !== env.DISCORD_APPLICATION_ID) return errorReply('這個出團表尚未連接到此伺服器。');
+    if (!env.DISCORD_SERVER_ID || interaction.guild_id !== env.DISCORD_SERVER_ID || interaction.application_id !== env.DISCORD_APPLICATION_ID) return errorReply('這個出團表尚未連接到此伺服器。');
     if (!env.DISCORD_BOT_TOKEN || !env.APPS_SCRIPT_URL) return errorReply('Discord 串接尚未設定完成，請先使用網頁。');
     let route;
     if (interaction.type === 2 && interaction.data?.name === 'raid') {

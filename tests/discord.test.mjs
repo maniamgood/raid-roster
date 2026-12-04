@@ -5,11 +5,11 @@ import worker, { dailyMessage, characterPicker, validDate } from '../discord/wor
 const keyPair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
 const publicKey = Buffer.from(await crypto.subtle.exportKey('raw', keyPair.publicKey)).toString('hex');
 const env = {
-  DISCORD_PUBLIC_KEY: publicKey, DISCORD_APPLICATION_ID: '100000000000000001', DISCORD_GUILD_ID: '100000000000000002',
+  DISCORD_PUBLIC_KEY: publicKey, DISCORD_APPLICATION_ID: '100000000000000001', DISCORD_SERVER_ID: '100000000000000002',
   DISCORD_BOT_TOKEN: 'test-token', DISCORD_BRIDGE_SECRET: 'test-secret-with-at-least-32-characters',
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec', ROSTER_URL: 'https://example.com/roster/'
 };
-const interaction = (type, data, extra = {}) => ({ type, data, application_id: env.DISCORD_APPLICATION_ID, guild_id: env.DISCORD_GUILD_ID,
+const interaction = (type, data, extra = {}) => ({ type, data, application_id: env.DISCORD_APPLICATION_ID, guild_id: env.DISCORD_SERVER_ID,
   channel_id: '100000000000000003', token: 'test-interaction', message: { id: '100000000000000004' }, ...extra });
 async function signedRequest(value, timestamp = String(Math.floor(Date.now() / 1000))) {
   const body = typeof value === 'string' ? value : JSON.stringify(value);
@@ -59,7 +59,7 @@ test('signed Discord PING succeeds; missing, altered and expired signatures fail
   const expired = await signedRequest({ type: 1 }, String(Math.floor(Date.now() / 1000) - 400));
   assert.equal((await worker.fetch(expired, env, jobs)).status, 401);
 });
-test('rejects a different guild before making any external call', async t => {
+test('rejects a different server before making any external call', async t => {
   const { calls } = mockBackend(t);
   const result = await send(interaction(2, { name: 'raid', options: [{ name: 'date', value: '2026-12-05' }] }, { guild_id: 'other' }));
   assert.equal(result.type, 4); assert.equal(result.data.flags, 64); assert.equal(calls.length, 0);

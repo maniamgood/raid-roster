@@ -70,8 +70,16 @@ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/ht
  await page.setViewport({width:1440,height:1000});await page.screenshot({path:path.join(project,'.audit-artifacts/attendance.png'),fullPage:true});
  await page.click('.day-button[data-date="2026-12-05"]');assert((await page.$eval('#modalBody',el=>el.textContent)).includes('未指定定位'));assert((await page.evaluate(()=>daySummary('2026-12-05'))).includes('3 位成員／4 隻角色'));
  await page.$eval('#raidSize',el=>el.value='0');await page.click('#raidAdd');assert.equal(state.raids.length,1);
- failRaid=true;await page.$eval('#raidSize',el=>el.value='10');await page.click('#raidAdd');await page.waitForFunction(()=>dirtyRaids.size===1&&pending===0);
+ failRaid=true;await page.select('#raidDungeon','海加爾山之巔(20人)');await page.$eval('#raidNote',el=>el.value='22:00 第二團');await page.click('#raidAdd');await page.waitForFunction(()=>dirtyRaids.size===1&&pending===0);
+ assert.equal(await page.$$eval('.day-button[data-date="2026-12-05"] [data-raid-chip]',nodes=>nodes.length),2,'new raid must appear at the date before it is saved');
+ assert((await page.$eval('.day-button[data-date="2026-12-05"]',el=>el.textContent)).includes('22:00 第二團'));
  await page.keyboard.press('Escape');await page.click('#saveBtn');await page.waitForFunction(()=>!dirtyRaids.size&&pending===0);assert.equal(state.raids.length,2);
+ await page.click('.day-button[data-date="2026-12-05"]');await page.select('#raidDungeon','奧妮克希亞巢穴(40人)');await page.$eval('#raidNote',el=>el.value='23:00 第三團');await page.click('#raidAdd');await page.waitForFunction(()=>!pending&&!dirtyRaids.size);
+ assert.equal(state.raids.length,3);assert.equal(new Set(state.raids.map(r=>r.id)).size,3);
+ assert.equal(await page.$$eval('.day-button[data-date="2026-12-05"] [data-raid-chip]',nodes=>nodes.length),3,'every raid on the same day must be visible');
+ const third=state.raids.find(r=>r.note==='23:00 第三團');await page.click('[data-delraid="'+third.id+'"]');await page.waitForFunction(()=>!pending&&S.raids.length===2);
+ assert.equal(await page.$$eval('.day-button[data-date="2026-12-05"] [data-raid-chip]',nodes=>nodes.length),2);await page.keyboard.press('Escape');
+
  const setField=async(selector,value)=>page.$eval(selector,(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}))},value);
 
  await page.click('[data-tab="roster"]');
@@ -96,6 +104,26 @@ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/ht
  await setField('[data-charid="c1"][data-field="first"]','衝突修改');await page.waitForFunction(()=>conflicts.has('p1')&&pending===0);await page.click('#saveBtn');await page.waitForSelector('[data-reloadplayer="p1"]');
  await page.click('[data-reloadplayer="p1"]');assert.equal(await page.evaluate(()=>playerById('p1').name),'其他人改的名字');assert.equal(await page.evaluate(()=>dirty.size),0);
 
+
+ const writesBeforeFilters=calls.filter(call=>call.op&&call.op!=='get').length;
+ revisions=false;state={month:'2026-12',players:Array.from({length:80},(_,i)=>({id:'big'+i,name:'大團'+(i+1),updatedAt:Date.now(),characters:Array.from({length:3},(_,j)=>({id:'bc'+i+'_'+j,last:'角色'+i+'_',first:String(j),class:'法師',spec:'冰霜',ilvl:60,raid:true,attendance:i===0&&j===0?{'2026-12-05':'o'}:i===79&&j===1?{'2026-12-05':'t'}:{}}))})),raids:[{id:'largeRaid',date:'2026-12-05',dungeon:'多人排團測試',size:20,note:'21:00'}]};
+ await page.evaluate(()=>{document.activeElement.blur();return load()});await page.waitForFunction(()=>S.players.length===80&&!loading);await page.click('[data-tab="attendance"]');
+ assert.equal(await page.$$eval('.member-summary',nodes=>nodes.length),25);assert.equal(await page.$$eval('.attendance-button',nodes=>nodes.length),0,'large rosters should initially collapse member characters');
+ await page.click('[data-attendance-page="1"]');assert.equal(await page.$eval('.page-number',el=>el.textContent),'2 / 4');
+ await page.type('#attendanceSearch','大團80');assert.equal(await page.$$eval('.member-summary',nodes=>nodes.length),1);
+ await page.click('[data-attendance-member="big79"]');assert.equal(await page.$$eval('.attendance-button',nodes=>nodes.length),93);
+ await setField('#attendanceSearch','角色79_1');assert.equal(await page.$$eval('.attendance-button',nodes=>nodes.length),31,'character search should keep only the matching character');
+ assert.equal(await page.evaluate(()=>countAvail('2026-12-05').people),1,'filters do not change global totals');
+ await page.click('#attendanceReset');await page.select('#attendanceDate','2026-12-05');await page.click('#attendanceOnlyAvailable');
+ assert.equal(await page.$$eval('thead th',nodes=>nodes.length),2);assert.equal(await page.$$eval('.member-summary',nodes=>nodes.length),1);assert.equal(await page.evaluate(()=>attendanceGroups()[0].p.id),'big0');
+ assert.equal(await page.evaluate(()=>S.players.length),80);
+ await page.click('#attendanceReset');await page.click('[data-attendance-collapse="false"]');assert.equal(await page.$$eval('.attendance-button',nodes=>nodes.length),25*3*31);
+ await page.click('[data-attendance-collapse="true"]');assert.equal(await page.$$eval('.member-summary',nodes=>nodes.length),25);
+ for(const width of [1440,390,320]) {await page.setViewport({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`large attendance controls overflow at ${width}`)}
+ await page.screenshot({path:path.join(project,'.audit-artifacts/large-attendance-mobile.png'),fullPage:true});
+ await page.setViewport({width:1440,height:1000});await page.screenshot({path:path.join(project,'.audit-artifacts/large-attendance.png'),fullPage:true});
+ assert.equal(calls.filter(call=>call.op&&call.op!=='get').length,writesBeforeFilters,'search, filters, collapse and pagination must never write data');
+ state.players=[];await page.evaluate(()=>{document.activeElement.blur();return load()});assert.equal(await page.$$eval('.day-button',nodes=>nodes.length),31,'scheduling must work before any roles are entered');
  await page.setContent(fs.readFileSync(path.join(project,'discord/preview.html'),'utf8'));
  await page.waitForSelector('#people');assert.equal(await page.$eval('#people',n=>n.textContent),'2 人');
  await page.click('[data-status="x"]');await page.select('#character','0');await page.click('#confirm');assert.equal(await page.$eval('#people',n=>n.textContent),'2 人');
@@ -103,6 +131,6 @@ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/ht
  for(const width of [1440,390,320]) {await page.setViewport({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Discord demo overflow at ${width}`)}
  await page.screenshot({path:path.join(project,'.audit-artifacts/discord-mobile.png'),fullPage:true});
  assert.deepEqual(errors,[],'browser must not report runtime errors');
- console.log('PASS browser: 320/390/768/1440 layouts, actual month rendering, unique people count, failed raid retry, serial saves, failure recovery, delete race, stale GET, revision conflicts, Escape modal.');
+ console.log('PASS browser: immediate multi-raid labels, 80-member/240-character paging and filters, no writes from view controls, empty-roster scheduling, 320/390/768/1440 layouts, actual month rendering, unique people count, failed raid retry, serial saves, failure recovery, delete race, stale GET, revision conflicts, Escape modal.');
  } finally {await browser.close();server.close();fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1});
