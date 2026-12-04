@@ -310,9 +310,21 @@ let uidCounter = 0;
 function uid(prefix){ uidCounter++; return prefix + Date.now().toString(36) + uidCounter.toString(36); }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function playerById(id){ return S.players.find(p => p.id === id); }
-function daysInMonth(m){ const a = m.split("-").map(Number); return new Date(a[0], a[1], 0).getDate(); }
-function dateKey(m, d){ const a = m.split("-"); return a[0] + "-" + a[1] + "-" + String(d).padStart(2,"0"); }
-function monthLabel(m){ const a = m.split("-"); return a[0] + " 年 " + a[1] + " 月"; }
+function currentMonth(){ const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+function normalizeMonth(value){
+  const text = String(value == null ? "" : value).trim();
+  // 試算表可能把 YYYY-MM 自動轉成日期，舊後端會回傳 Date.toString()。
+  const numeric = text.match(/^(\d{4})-(\d{1,2})(?:$|-\d{2}(?:$|T.*$))/);
+  const date = text.match(/^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} (\d{4})\b/);
+  if (!numeric && !date) return "";
+  const year = Number(numeric ? numeric[1] : date[2]);
+  const month = numeric ? Number(numeric[2]) : ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(date[1])+1;
+  if (year < 1000 || year > 9999 || month < 1 || month > 12) return "";
+  return year+"-"+String(month).padStart(2,"0");
+}
+function daysInMonth(m){ const a = (normalizeMonth(m)||currentMonth()).split("-").map(Number); return new Date(a[0], a[1], 0).getDate(); }
+function dateKey(m, d){ return (normalizeMonth(m)||currentMonth()) + "-" + String(d).padStart(2,"0"); }
+function monthLabel(m){ const a = (normalizeMonth(m)||currentMonth()).split("-"); return a[0] + " 年 " + a[1] + " 月"; }
 function roleOf(c){ return SPEC_ROLE[c.spec] || ""; }
 function charName(c){ return [c.last,c.first].filter(Boolean).join(" ") || "未命名角色"; }
 function raidsByDate(d){ return S.raids.filter(r => r.date === d); }
@@ -353,7 +365,7 @@ async function load(){
     const r = await apiGet();
     if (!r.ok) { setStatus("載入失敗", "err"); return; }
     if (pending > 0 || dirty.size || S.month !== monthAtStart || document.activeElement.matches("input,select")) return;
-    S = r.state || S;
+    if (r.state) S = { ...r.state, month:normalizeMonth(r.state.month)||normalizeMonth(S.month)||currentMonth() };
     render();
     setStatus("已同步", "ok");
   } catch (e) {
@@ -423,13 +435,16 @@ function renderMonthControl(){
 }
 function stepMonth(offset){
   if (!S.month || monthChanging) return;
-  const [year,month] = S.month.split("-").map(Number);
+  if (offset !== -1 && offset !== 1) return;
+  const [year,month] = (normalizeMonth(S.month)||currentMonth()).split("-").map(Number);
   const next = new Date(year,month-1+offset,1);
   return setMonthNow(next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0"));
 }
 async function setMonthNow(m){
+  m = normalizeMonth(m);
+  if (!m) { toast("月份格式錯誤，請重新切換"); return; }
   if (monthChanging || m === S.month) return;
-  const previous = S.month;
+  const previous = normalizeMonth(S.month)||currentMonth();
   monthChanging = true;
   S.month = m;
   pending++;
@@ -518,7 +533,7 @@ function renderCharRow(p, c){
 
 function renderAttendance(){
   const v = document.getElementById("view");
-  const m = S.month || new Date().toISOString().slice(0,7);
+  const m = normalizeMonth(S.month)||currentMonth();
   const days = daysInMonth(m);
 
   // 出席列 = 出團角色
