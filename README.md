@@ -10,6 +10,7 @@
 2. 在成員卡片點「＋ 新增角色」，依序填寫**姓、名**、職業、天賦、裝等與是否出團。
 3. 到「出席表」，點格子切換：○ 可以 → △ 不確定 → × 不行 → 未填。
 4. 點日期查看可出席角色、安排副本與人數。
+5. 當日彈窗的「複製出團資訊」可產生摘要，直接貼到 Discord。
 
 使用上方「上個月／下個月」按鈕切換出團月份，不需要手動輸入。月份會同步到共用出團表。
 
@@ -20,6 +21,8 @@
 - 職業清單適用永恆服，不含死亡騎士。
 - 所有人使用相同的編輯功能，沒有成員、團長或僅檢視的權限分類。
 - 支援深淺色切換、手機版；出席表可左右捲動，角色欄與日期列固定。
+- 可出席成員與可用角色分開統計；同一人的分身不重複計入出團人數。
+- 儲存失敗會保留修改，可按「儲存變更」重試。離開頁面前若仍有未儲存內容，瀏覽器會提示。
 
 ## 檔案與架設
 
@@ -28,15 +31,29 @@
 | `index.html` | 單檔前端，放 GitHub Pages |
 | `Code.gs` | Google Apps Script 後端，讀寫 Google 試算表 |
 
-現有網站已接上免 PIN 的後端。這次的介面更新只需更新前端，不必重貼 Apps Script，也不會交換既有角色的姓名資料。
+現有網站已接上免 PIN 的後端，新前端可繼續相容。倉庫中的 `Code.gs` 是後端 v2：要啟用不同瀏覽器間的版本保護或 Discord 按鈕報名，需要把它更新到原 Apps Script 專案，再部署新版本。這不會自動隨 GitHub Pages 更新，也不會交換既有角色的姓名資料。
 
 重新架設時：
 
 1. 建立 Google 試算表，在「擴充功能 → Apps Script」貼上 `Code.gs`。
 2. 執行 `setup()`，完成 Google 授權。
 3. 部署為網頁應用程式，執行身分選自己，存取選任何人。
-4. 不設定 `LEADER_PIN`；如果舊專案設過，刪除該屬性。
+4. v2 不使用玩家 PIN 或身分分類，不必設定 `LEADER_PIN`。
 5. 將部署網址填入 `index.html` 的 `HARDCODED_URL`。
 6. 把前端放上 GitHub Pages，分享網址給公會。
 
-資料位於 Google 試算表的 `Players`、`Raids`、`Meta` 分頁。Apps Script 保留舊版協定以相容現有部署；未設定 PIN 時，所有操作都能使用。
+資料位於 Google 試算表的 `Players`、`Raids`、`Meta` 分頁。更新後端請使用「部署 → 管理部署 → 編輯 → 新版本」，沿用原網址，完成後重新整理前端。
+
+## Discord 與檢查紀錄
+
+- [Discord 操作示範](https://maniamgood.github.io/raid-roster/discord/preview.html)：範例資料，不會寫入正式出席。
+- [Discord 串接步驟](discord/README.md)：Worker、Bot、指令註冊與後端設定。
+- [完整檢查與修正紀錄](docs/review-2026-12-04.md)：已修正項目、測試與尚待部署的部分。
+
+Discord 程式已備妥，但尚未連接真實公會伺服器，需要完成帳號與部署設定。
+
+## 開發驗證
+
+需要 Node.js 22.15 以上。`npm test` 可直接執行月份、後端與 Discord 的測試，不會讀寫正式資料。
+
+實際瀏覽器測試：先執行 `npm ci`，再執行 `npm run test:browser`。macOS 預設使用已安裝的 Microsoft Edge；其他環境以 `RAID_BROWSER` 指定 Chromium／Chrome／Edge 執行檔。測試會攔截所有後端請求，以合成資料模擬，不會寫入線上試算表。截圖位於被 Git 忽略的 `.audit-artifacts/`。

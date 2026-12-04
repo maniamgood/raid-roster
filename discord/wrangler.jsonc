@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "eternal-raid-discord",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-04",
+  "vars": {
+    "ROSTER_URL": "https://maniamgood.github.io/raid-roster/"
+  }
+}

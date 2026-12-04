@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discord 報名操作示範 · 魔獸永恆服</title>
+<style>
+  :root{color-scheme:dark;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#11151c;color:#edf0f5;font-size:16px;line-height:1.6}
+  *{box-sizing:border-box}body{margin:0;padding:36px 20px 60px}main{max-width:800px;margin:auto}a{color:#e6bd73;text-underline-offset:4px}h1{font-size:28px;margin:22px 0 10px}p{margin:8px 0;color:#adb6c7}.demo{color:#e6bd73;font-size:14px}.channel{margin-top:28px;padding:16px 20px;background:#202633;border:1px solid #354052;border-radius:12px 12px 0 0;color:#c7d0df;font-weight:600}.conversation{background:#191f29;border:1px solid #354052;border-top:0;border-radius:0 0 12px 12px;padding:24px}.sender{display:flex;gap:10px;align-items:center}.avatar{display:grid;place-items:center;width:36px;height:36px;background:#e6bd73;color:#241b0c;border-radius:10px;font-weight:600}.app{font-size:12px;background:#4e5ecb;padding:1px 6px;border-radius:4px;color:#fff}.message{margin:18px 0 16px 46px;padding:20px;background:#121720;border-radius:6px;border-left:4px solid #e6bd73}h2{font-size:20px;margin:0 0 10px}.details{color:#b7c1d3;font-size:14px}.stats{display:flex;gap:40px;margin:20px 0}.metric span{display:block;font-size:14px;color:#9daac0}.metric strong{font-size:24px;font-weight:600}.names{margin-top:12px;font-size:14px;color:#c6cede}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px 46px}button,select{font:inherit;font-size:14px;border:1px solid #455269;background:#2c3546;color:#f1f3f7;border-radius:6px;padding:10px 14px;min-height:44px}button{cursor:pointer}button:hover{background:#39465b}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #e6bd73;outline-offset:3px}button[data-status=o]{background:#27634e;border-color:#438366}button[data-status=x]{background:#6e353c;border-color:#9d4e59}.picker{margin:22px 0 0 46px;padding-top:20px;border-top:1px solid #354052}.picker label{display:block;margin-bottom:10px;font-size:14px}.picker select{width:100%;max-width:420px;margin-bottom:10px}.notice{font-size:14px;color:#adb6c7}.confirmation{min-height:28px;margin:16px 0 0 46px;color:#83d8b4;font-size:14px}.footer{margin-top:24px;font-size:14px}button:disabled{opacity:.5;cursor:default}[hidden]{display:none!important}@media(max-width:480px){body{padding:22px 14px}.conversation{padding:18px 14px}.message,.actions,.picker,.confirmation{margin-left:0}.message{padding:16px}.stats{gap:30px}h1{font-size:24px}.actions button{flex:1 1 42%}}
+</style>
+</head>
+<body>
+<main>
+  <a href="../">回到正式出團表</a>
+  <h1>在 Discord 裡完成報名</h1>
+  <p class="demo">互動示範 · 使用範例資料，不會修改正式出席，也不會發送 Discord 訊息。</p>
+  <p>點出席狀態，再選角色。完成串接後，同樣的操作會寫回公會出團表。</p>
+  <section aria-label="Discord 報名訊息示範">
+    <div class="channel"># 出團報名</div>
+    <div class="conversation">
+      <div class="sender"><span class="avatar" aria-hidden="true">團</span><strong>永恆出團助手</strong><span class="app">APP 示範</span></div>
+      <div class="message">
+        <h2>2026-12-05 魔獸永恆服出團</h2>
+        <div class="details">地深獸穴 · 10 人<br>21:00 集合（範例）</div>
+        <div class="stats"><div class="metric"><span>可出席成員</span><strong id="people">2 人</strong></div><div class="metric"><span>可用角色</span><strong id="characters">3 隻</strong></div></div>
+        <div class="details">可出席角色</div><div class="names" id="names"></div>
+        <p class="notice">同一成員的分身不重複計人數。</p>
+      </div>
+      <div class="actions" aria-label="出席狀態"><button data-status="o">○ 可以</button><button data-status="t">△ 不確定</button><button data-status="x">× 不行</button><button data-status="">清空</button></div>
+      <div class="picker" id="picker" hidden>
+        <label for="character">選擇要登記的角色 · <span id="chosenStatus"></span></label>
+        <select id="character"><option value="0">盾衛 · 阿米巴 · 戰士／防護</option><option value="1">聖光 · 阿米巴 · 牧師／神聖</option><option value="2">冰心 · 小光 · 法師／冰霜</option></select>
+        <div><button id="confirm">確認登記</button></div>
+        <p class="notice">正式 Bot 的角色選單只有操作者看得到。</p>
+      </div>
+      <div class="confirmation" id="confirmation" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+  <p class="footer">目前為示範，正式 Bot 尚未連接。<a href="https://github.com/maniamgood/raid-roster/blob/main/discord/README.md">查看串接步驟</a></p>
+</main>
+<script>
+const rows=[{name:'盾衛',member:'阿米巴',status:'o'},{name:'聖光',member:'阿米巴',status:'o'},{name:'冰心',member:'小光',status:'o'}];
+const labels={o:'可以',t:'不確定',x:'不行','':'未填'};
+let chosen='o';
+function render(){
+  const available=rows.filter(row=>row.status==='o');
+  document.getElementById('people').textContent=new Set(available.map(row=>row.member)).size+' 人';
+  document.getElementById('characters').textContent=available.length+' 隻';
+  document.getElementById('names').textContent=available.map(row=>row.name+'（'+row.member+'）').join('、')||'目前沒有角色填「可以」。';
+}
+document.querySelectorAll('[data-status]').forEach(button=>button.addEventListener('click',()=>{
+  chosen=button.dataset.status;
+  document.getElementById('chosenStatus').textContent=labels[chosen];
+  document.getElementById('picker').hidden=false;
+  document.getElementById('confirmation').textContent='';
+  document.getElementById('character').focus();
+}));
+document.getElementById('confirm').addEventListener('click',()=>{
+  const row=rows[Number(document.getElementById('character').value)];
+  row.status=chosen;render();
+  document.getElementById('confirmation').textContent='示範：已將 '+row.member+' 的「'+row.name+'」設為「'+labels[chosen]+'」。';
+  document.getElementById('picker').hidden=true;
+});
+render();
+</script>
+</body>
+</html>

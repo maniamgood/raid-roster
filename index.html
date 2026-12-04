@@ -244,7 +244,7 @@
       </div>
       <div class="spacer"></div><span class="autosave-hint">變更會自動儲存</span>
       <button class="ghost" id="saveBtn">儲存變更</button>
-      <button id="addPlayerBtn">＋ 新增成員</button>
+      <button id="addPlayerBtn" disabled>＋ 新增成員</button>
     </div>
     <div class="tabs" role="tablist" aria-label="出團表分頁">
       <button id="rosterTab" data-tab="roster" role="tab" aria-selected="true" aria-controls="view" class="active">角色名單</button>
@@ -302,12 +302,26 @@ let tab = "roster";
 let selectedDate = "";
 let pending = 0;
 let monthChanging = false;
+let loading = false;
+let ready = false;
+let mutationVersion = 0;
+let backendCapabilities = {};
+let modalReturnFocus = null;
+const playerVersions = new Map();
+const playerJobs = new Map();
+const deletingPlayers = new Set();
+const saveErrors = new Map();
+const conflicts = new Map();
+const knownPlayers = new Set();
+const dirtyRaids = new Set();
+const raidJobs = new Map();
+const deletingRaids = new Set();
 const saveTimers = {};
 const dirty = new Set();
 let uidCounter = 0;
 
 /* ---------- 工具 ---------- */
-function uid(prefix){ uidCounter++; return prefix + Date.now().toString(36) + uidCounter.toString(36); }
+function uid(prefix){ uidCounter++; return prefix + (globalThis.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2)+uidCounter.toString(36)); }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function playerById(id){ return S.players.find(p => p.id === id); }
 function currentMonth(){ const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
@@ -325,11 +339,11 @@ function normalizeMonth(value){
 function daysInMonth(m){ const a = (normalizeMonth(m)||currentMonth()).split("-").map(Number); return new Date(a[0], a[1], 0).getDate(); }
 function dateKey(m, d){ return (normalizeMonth(m)||currentMonth()) + "-" + String(d).padStart(2,"0"); }
 function monthLabel(m){ const a = (normalizeMonth(m)||currentMonth()).split("-"); return a[0] + " 年 " + a[1] + " 月"; }
-function roleOf(c){ return SPEC_ROLE[c.spec] || ""; }
+function roleOf(c){ return (CLASS_SPECS[c.class]||[]).includes(c.spec) ? (SPEC_ROLE[c.spec] || "") : ""; }
 function charName(c){ return [c.last,c.first].filter(Boolean).join(" ") || "未命名角色"; }
 function raidsByDate(d){ return S.raids.filter(r => r.date === d); }
 function isStale(p){ return !p.updatedAt || (Date.now() - p.updatedAt) > 14*24*3600*1000; }
-function fmtTime(ts){ if(!ts) return "—"; const d = new Date(ts); return (d.getMonth()+1)+"/"+d.getDate()+" " + String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function fmtTime(ts){ if(!ts || !Number.isFinite(Number(ts))) return "—"; const d = new Date(Number(ts)); return (d.getMonth()+1)+"/"+d.getDate()+" " + String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
 function sizeOfDungeon(name){ const m = String(name).match(/(\d+)人/); return m ? parseInt(m[1],10) : 5; }
 
 function toast(msg){
@@ -342,91 +356,188 @@ function setStatus(txt, cls){
   const d = document.getElementById("statusDot");
   d.className = "dot" + (cls ? " " + cls : "");
 }
-/* ---------- API：共用編輯，沿用既有免 PIN 後端 ---------- */
-async function apiGet(){
-  const r = await fetch(SCRIPT_URL, { method:"GET" });
-  if (!r.ok) throw new Error("讀取失敗");
-  return r.json();
-}
-async function apiPost(payload){
-  const r = await fetch(SCRIPT_URL, {
-    method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(payload)
+function storageGet(key){ try { return localStorage.getItem(key); } catch { return null; } }
+function storageSet(key,value){ try { localStorage.setItem(key,value); } catch {} }
+function updateSyncStatus(){
+  if (saveErrors.size) setStatus("有變更尚未儲存，請重試","err");
+  else if (pending) setStatus("儲存中…","saving");
+  else if (dirty.size || dirtyRaids.size) setStatus("等待儲存…","saving");
+  else if (loading) setStatus("同步中…","saving");
+  else setStatus("已同步","ok");
+  document.querySelectorAll("[data-player-state]").forEach(node => {
+    const id = node.dataset.playerState, p = playerById(id);
+    if (!p) return;
+    node.textContent = saveErrors.has(id) ? "尚未儲存" : dirty.has(id) ? "儲存中…" : "更新於 "+fmtTime(p.updatedAt);
+    node.classList.toggle("stale",saveErrors.has(id)||isStale(p));
   });
-  if (!r.ok) throw new Error("儲存失敗");
-  return r.json();
+  document.querySelectorAll("[data-raid-state]").forEach(node => {
+    const id = node.dataset.raidState;
+    node.textContent = dirtyRaids.has(id) ? (saveErrors.has(id) ? "尚未儲存" : "儲存中…") : "";
+  });
+}
+function markPlayerDirty(id){
+  dirty.add(id);
+  mutationVersion++;
+  playerVersions.set(id,(playerVersions.get(id)||0)+1);
+  updateSyncStatus();
+}
+function validatePlayer(p){
+  const names = new Map();
+  for (const player of S.players) {
+    const candidate = player.id === p.id ? p : player;
+    for (const c of candidate.characters||[]) {
+      if (!String(c.first||'').trim() && !String(c.last||'').trim()) continue;
+      const key = [c.last||"",c.first||""].map(v => String(v).trim().normalize("NFC").toLowerCase()).join("\u0000");
+      if (names.has(key) && (player.id === p.id || names.get(key).id === p.id)) return "角色「"+charName(c)+"」重複，請調整姓名";
+      names.set(key,player);
+    }
+  }
+  return "";
+}
+/* ---------- API：共用編輯，相容現有免 PIN 後端 ---------- */
+async function apiRequest(options){
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(),25000);
+  try {
+    const response = await fetch(SCRIPT_URL,{...options,signal:controller.signal,cache:"no-store"});
+    if (!response.ok) throw new Error("連線失敗（"+response.status+"）");
+    return await response.json();
+  } finally { clearTimeout(timer); }
+}
+function apiGet(){ return apiRequest({method:"GET"}); }
+function apiPost(payload){
+  return apiRequest({method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
 }
 
 /* ---------- 載入 ---------- */
 async function load(){
-  if (pending > 0 || dirty.size || document.activeElement.matches("input,select") || document.getElementById("modal").classList.contains("open")) return;
-  const monthAtStart = S.month;
-  setStatus("同步中…", "saving");
+  if (loading || pending || dirty.size || dirtyRaids.size || document.activeElement.matches("input,select") || document.getElementById("modal").classList.contains("open")) return;
+  const versionAtStart = mutationVersion;
+  let failed = false;
+  loading = true;
+  updateSyncStatus();
   try {
     const r = await apiGet();
-    if (!r.ok) { setStatus("載入失敗", "err"); return; }
-    if (pending > 0 || dirty.size || S.month !== monthAtStart || document.activeElement.matches("input,select")) return;
-    if (r.state) S = { ...r.state, month:normalizeMonth(r.state.month)||normalizeMonth(S.month)||currentMonth() };
+    if (!r.ok || !r.state || !Array.isArray(r.state.players) || !Array.isArray(r.state.raids)) throw new Error("資料格式錯誤");
+    if (versionAtStart !== mutationVersion || pending || dirty.size || dirtyRaids.size || document.activeElement.matches("input,select") || document.getElementById("modal").classList.contains("open")) return;
+    S = { ...r.state, month:normalizeMonth(r.state.month)||normalizeMonth(S.month)||currentMonth() };
+    backendCapabilities = r.capabilities || {};
+    knownPlayers.clear(); S.players.forEach(p => knownPlayers.add(p.id));
+    ready = true;
+    document.getElementById("addPlayerBtn").disabled = false;
     render();
-    setStatus("已同步", "ok");
-  } catch (e) {
-    setStatus("連線失敗", "err");
-  }
+  } catch (error) {
+    failed = true;
+    setStatus(ready ? "同步失敗，稍後重試" : "讀取失敗，請重新整理","err");
+    return;
+  } finally { loading = false; if (!failed) updateSyncStatus(); }
 }
 
-/* ---------- 儲存 ---------- */
-function savePlayerNow(p){
-  dirty.add(p.id);
-  pending++;
-  setStatus("儲存中…", "saving");
-  p.updatedAt = Date.now();
-  return apiPost({ op:"savePlayer", id: p.id, data: p }).then(r => {
-    pending--;
-    if (!r.ok) { toast("儲存失敗：" + (r.error || "未知錯誤")); setStatus("儲存失敗", "err"); }
-    else { dirty.delete(p.id); setStatus(pending ? "儲存中…" : "已同步", pending ? "saving" : "ok"); }
-    return !!r.ok;
-  }).catch(() => { pending--; setStatus("連線失敗", "err"); return false; });
+/* ---------- 儲存：同一成員依序送出，保留失敗內容 ---------- */
+function savePlayerNow(p,marked=false){
+  if (deletingPlayers.has(p.id)) return Promise.resolve(false);
+  if (!marked) markPlayerDirty(p.id);
+  clearTimeout(saveTimers[p.id]); delete saveTimers[p.id];
+  if (playerJobs.has(p.id)) return playerJobs.get(p.id);
+  const job = (async () => {
+    while (dirty.has(p.id) && !deletingPlayers.has(p.id)) {
+      const current = playerById(p.id);
+      if (!current) return false;
+      const validation = validatePlayer(current);
+      if (validation) { saveErrors.set(p.id,validation); toast(validation); updateSyncStatus(); return false; }
+      const version = playerVersions.get(p.id);
+      current.updatedAt = Date.now();
+      const snapshot = JSON.parse(JSON.stringify(current));
+      const payload = {op:"savePlayer",id:p.id,data:snapshot};
+      if (backendCapabilities.revisions) { payload.baseRevision = Number(current.revision)||0; payload.create = !knownPlayers.has(p.id); }
+      pending++; updateSyncStatus();
+      try {
+        const result = await apiPost(payload);
+        if (!result.ok) {
+          if (result.current || result.code === "DELETED") conflicts.set(p.id,result.current||null);
+          throw new Error(result.error||"儲存失敗");
+        }
+        if (result.revision != null) current.revision = result.revision;
+        if (result.updatedAt) current.updatedAt = result.updatedAt;
+        knownPlayers.add(p.id);
+        saveErrors.delete(p.id); conflicts.delete(p.id);
+        if (playerVersions.get(p.id) === version) dirty.delete(p.id);
+      } catch (error) {
+        saveErrors.set(p.id,error.message); toast("儲存失敗："+error.message);
+        return false;
+      } finally { pending--; updateSyncStatus(); }
+    }
+    return !dirty.has(p.id);
+  })();
+  playerJobs.set(p.id,job);
+  job.finally(() => { if (playerJobs.get(p.id) === job) playerJobs.delete(p.id); });
+  return job;
 }
 function queueSavePlayer(id){
-  dirty.add(id);
+  if (deletingPlayers.has(id)) return;
+  markPlayerDirty(id);
   clearTimeout(saveTimers[id]);
   saveTimers[id] = setTimeout(() => {
     delete saveTimers[id];
     const p = playerById(id);
-    if (p) savePlayerNow(p);
-  }, 120);
+    if (p) savePlayerNow(p,true);
+  },350);
 }
 function saveRaidNow(raid){
-  pending++;
-  apiPost({ op:"saveRaid", data: raid }).then(r => {
-    pending--;
-    if (!r.ok) toast("排團失敗：" + (r.error || "未知錯誤"));
-    else toast("已排團");
-  }).catch(() => { pending--; toast("連線失敗"); });
+  dirtyRaids.add(raid.id); mutationVersion++;
+  if (raidJobs.has(raid.id)) return raidJobs.get(raid.id);
+  const job = (async () => {
+    pending++; updateSyncStatus();
+    try {
+      const result = await apiPost({op:"saveRaid",data:raid});
+      if (!result.ok) throw new Error(result.error||"排團失敗");
+      dirtyRaids.delete(raid.id); saveErrors.delete(raid.id); toast("排團已儲存");
+      return true;
+    } catch (error) { saveErrors.set(raid.id,error.message); toast("排團尚未儲存，可按「儲存變更」重試"); return false; }
+    finally { pending--; updateSyncStatus(); }
+  })();
+  raidJobs.set(raid.id,job);
+  job.finally(() => { if (raidJobs.get(raid.id) === job) raidJobs.delete(raid.id); });
+  return job;
 }
-function deleteRaidNow(id){
-  pending++;
-  apiPost({ op:"deleteRaid", id: id }).then(r => {
-    pending--;
-    if (!r.ok) toast("刪除失敗：" + (r.error || "未知錯誤"));
-    else { S.raids = S.raids.filter(x => x.id !== id); render(); }
-  }).catch(() => { pending--; toast("連線失敗"); });
+async function deleteRaidNow(id){
+  if (deletingRaids.has(id) || !confirm("確定刪除這筆排團？角色的出席紀錄會保留。")) return;
+  deletingRaids.add(id); mutationVersion++; pending++; updateSyncStatus();
+  try {
+    if (raidJobs.has(id)) await raidJobs.get(id);
+    const result = await apiPost({op:"deleteRaid",id});
+    if (!result.ok) throw new Error(result.error||"刪除失敗");
+    S.raids = S.raids.filter(r => r.id !== id); dirtyRaids.delete(id); saveErrors.delete(id);
+    render();
+    if (document.getElementById("modal").classList.contains("open")) openDay(selectedDate);
+  } catch (error) { toast("刪除失敗："+error.message); }
+  finally { deletingRaids.delete(id); pending--; updateSyncStatus(); }
 }
-function deletePlayerNow(id){
-  if (!confirm("確定刪除成員「" + (playerById(id)?.name || "未命名") + "」及其所有角色與出席紀錄？")) return;
-  pending++;
-  apiPost({ op:"deletePlayer", id: id }).then(r => {
-    pending--;
-    if (!r.ok) toast("刪除失敗：" + (r.error || "未知錯誤"));
-    else { S.players = S.players.filter(x => x.id !== id); render(); }
-  }).catch(() => { pending--; toast("連線失敗"); });
+async function deletePlayerNow(id){
+  if (deletingPlayers.has(id) || !confirm("確定刪除成員「"+(playerById(id)?.name||"未命名")+"」及其所有角色與出席紀錄？")) return;
+  deletingPlayers.add(id); mutationVersion++;
+  clearTimeout(saveTimers[id]); delete saveTimers[id];
+  document.querySelectorAll('[data-player="'+CSS.escape(id)+'"] input,[data-player="'+CSS.escape(id)+'"] select,[data-player="'+CSS.escape(id)+'"] button').forEach(node => { node.disabled = true; });
+  pending++; updateSyncStatus();
+  try {
+    if (playerJobs.has(id)) await playerJobs.get(id);
+    const payload = {op:"deletePlayer",id};
+    if (backendCapabilities.revisions) payload.baseRevision = Number(playerById(id)?.revision)||0;
+    const result = await apiPost(payload);
+    if (!result.ok) throw new Error(result.error||"刪除失敗");
+    S.players = S.players.filter(p => p.id !== id);
+    dirty.delete(id); saveErrors.delete(id); conflicts.delete(id); playerVersions.delete(id); knownPlayers.delete(id);
+  } catch (error) { toast("刪除失敗："+error.message); }
+  finally { deletingPlayers.delete(id); pending--; render(); updateSyncStatus(); }
 }
 async function saveAll(){
-  if (pending) { toast("變更仍在儲存中，請稍候"); return; }
   Object.keys(saveTimers).forEach(k => { clearTimeout(saveTimers[k]); delete saveTimers[k]; });
-  const ids = Array.from(dirty);
-  if (!ids.length) { toast("沒有未儲存的變更"); return; }
-  const results = await Promise.all(ids.map(id => { const p = playerById(id); return p ? savePlayerNow(p) : false; }));
-  toast(results.every(Boolean) ? "所有變更已儲存" : "部分變更尚未儲存，請重試");
+  const jobs = [...Array.from(dirty).map(id => { const p = playerById(id); return p ? savePlayerNow(p,true) : false; }),
+    ...Array.from(dirtyRaids).map(id => { const r = S.raids.find(r => r.id === id); return r ? saveRaidNow(r) : false; })];
+  if (!jobs.length) { toast(pending ? "變更仍在儲存中" : "沒有未儲存的變更"); return; }
+  const results = await Promise.all(jobs);
+  toast(results.every(Boolean) && !dirty.size && !dirtyRaids.size ? "所有變更已儲存" : "部分變更尚未儲存，請檢查後重試");
+  if (conflicts.size) render();
 }
 function renderMonthControl(){
   document.getElementById("currentMonth").textContent = S.month ? monthLabel(S.month) : "讀取中…";
@@ -446,13 +557,16 @@ async function setMonthNow(m){
   if (monthChanging || m === S.month) return;
   const previous = normalizeMonth(S.month)||currentMonth();
   monthChanging = true;
+  mutationVersion++;
   S.month = m;
   pending++;
   render();
+  let successful = false;
   setStatus("切換月份…","saving");
   try {
     const r = await apiPost({ op:"setMonth", month:m });
     if (!r.ok) throw new Error(r.error || "未知錯誤");
+    successful = true;
     setStatus(pending > 1 ? "儲存中…" : "已同步",pending > 1 ? "saving" : "ok");
   } catch (error) {
     S.month = previous;
@@ -462,6 +576,7 @@ async function setMonthNow(m){
     pending--;
     monthChanging = false;
     render();
+    if (successful) updateSyncStatus();
   }
 }
 
@@ -502,8 +617,9 @@ function renderRoster(){
     html += '<span class="player-avatar" aria-hidden="true">'+esc(Array.from(p.name||"夥伴")[0])+'</span>';
     html += '<span class="player-name"><input type="text" aria-label="成員暱稱" data-pid="'+esc(p.id)+'" data-field="name" value="'+esc(p.name)+'" placeholder="輸入成員暱稱"></span>';
     html += '<span class="character-count">'+count+' 隻角色</span>';
-    html += '<span class="updated'+(isStale(p)?" stale":"")+'">'+(isStale(p)?"待更新 · ":"更新於 ")+fmtTime(p.updatedAt)+'</span>';
+    html += '<span data-player-state="'+esc(p.id)+'" class="updated'+(isStale(p)?" stale":"")+'">'+(dirty.has(p.id)?"尚未儲存":(isStale(p)?"待更新 · ":"更新於 ")+fmtTime(p.updatedAt))+'</span>';
     html += '<button class="danger small" data-delplayer="'+esc(p.id)+'">刪除成員</button></div><div class="player-body">';
+    if (conflicts.has(p.id)) html += '<p class="hint">其他人已更新或刪除此成員，請先保留你的修改，再載入最新版本。 <button class="ghost small" data-copyplayer="'+esc(p.id)+'">複製目前內容</button> <button class="ghost small" data-reloadplayer="'+esc(p.id)+'">載入最新版本</button></p>';
     (p.characters||[]).forEach(c => { html += renderCharRow(p,c); });
     if (!count) html += '<p class="empty-characters">尚未登記角色，新增第一隻角色吧。</p>';
     html += '<button class="ghost small add-character" data-addchar="'+esc(p.id)+'">＋ 新增角色</button></div></section>';
@@ -513,15 +629,15 @@ function renderRoster(){
 
 function renderCharRow(p, c){
   const specs = CLASS_SPECS[c.class] || [];
-  const curSpec = specs.includes(c.spec) ? c.spec : (specs[0] || "");
+  const curSpec = specs.includes(c.spec) ? c.spec : "";
   let html = '<div class="char-row" data-char="' + esc(c.id) + '">';
   html += '<div class="field"><label>姓</label><input aria-label="角色姓氏" type="text" data-charid="' + esc(c.id) + '" data-field="last" value="' + esc(c.last) + '"' + '></div>';
   html += '<div class="field"><label>名</label><input aria-label="角色名字" type="text" data-charid="' + esc(c.id) + '" data-field="first" value="' + esc(c.first) + '"' + '></div>';
   html += '<div class="field"><label>職業</label><select aria-label="職業" data-charid="' + esc(c.id) + '" data-field="class"' + '>' +
-    CLASSES.map(k => '<option value="' + k + '"' + (c.class===k?" selected":"") + '>' + k + '</option>').join("") + '</select></div>';
+    (CLASSES.includes(c.class)?'':'<option value="" selected>請選擇職業</option>') + CLASSES.map(k => '<option value="' + k + '"' + (c.class===k?" selected":"") + '>' + k + '</option>').join("") + '</select></div>';
   html += '<div class="field"><label>天賦</label><select aria-label="天賦" data-charid="' + esc(c.id) + '" data-field="spec"' + '>' +
-    specs.map(s => '<option value="' + s + '"' + (curSpec===s?" selected":"") + '>' + s + '</option>').join("") + '</select></div>';
-  html += '<div class="field"><label>裝等</label><input aria-label="裝等" type="number" min="0" data-charid="' + esc(c.id) + '" data-field="ilvl" value="' + esc(c.ilvl||"") + '"' + '></div>';
+    (curSpec?'':'<option value="" selected>請選擇天賦</option>') + specs.map(s => '<option value="' + s + '"' + (curSpec===s?" selected":"") + '>' + s + '</option>').join("") + '</select></div>';
+  html += '<div class="field"><label>裝等</label><input aria-label="裝等" type="number" min="0" data-charid="' + esc(c.id) + '" data-field="ilvl" value="' + esc(c.ilvl??"") + '"' + '></div>';
   html += '<div class="field"><label>出團</label><select aria-label="是否出團" data-charid="' + esc(c.id) + '" data-field="raid"' + '>' +
     '<option value="1"' + (c.raid?" selected":"") + '>是</option><option value="0"' + (c.raid?"":" selected") + '>否</option></select></div>';
   const role = roleOf(c);
@@ -545,7 +661,7 @@ function renderAttendance(){
     return;
   }
 
-  let html = '<div class="hint">' + monthLabel(m) + ' · 點日期看當天排團與可出席名單</div>';
+  let html = '<div class="hint">' + monthLabel(m) + ' · 點日期看排團；人數依成員計算，分身不重複計入。</div>';
   html += '<div class="legend">' +
     '<span class="lg"><span class="sw o">○</span>可以</span>' +
     '<span class="lg"><span class="sw t">△</span>不確定</span>' +
@@ -557,7 +673,7 @@ function renderAttendance(){
   for (let d = 1; d <= days; d++) {
     const dk = dateKey(m, d);
     const avail = countAvail(dk);
-    const meet = raidsByDate(dk).some(r => r.size <= avail.o);
+    const meet = raidsByDate(dk).some(r => r.size <= avail.people);
     const weekday = new Date(m+"-"+String(d).padStart(2,"0")+"T12:00:00").getDay();
     const now = new Date();
     const today = dateKey(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"),now.getDate());
@@ -585,10 +701,11 @@ function renderAttendance(){
 
   // 統計列
   const statRows = [
-    { lab:"可參加", key:"o" },
-    { lab:"坦克", key:"tank" },
-    { lab:"治療", key:"heal" },
-    { lab:"輸出", key:"dps" },
+    { lab:"可參加人數", key:"people" },
+    { lab:"可用角色", key:"o" },
+    { lab:"坦克角色", key:"tank" },
+    { lab:"治療角色", key:"heal" },
+    { lab:"輸出角色", key:"dps" },
     { lab:"不確定", key:"t" },
     { lab:"不行", key:"x" },
     { lab:"未填", key:"none" }
@@ -599,14 +716,15 @@ function renderAttendance(){
       const dk = dateKey(m, d);
       const c = countAvail(dk);
       let val = "";
-      if (sr.key === "o") val = c.o;
+      if (sr.key === "people") val = c.people;
+      else if (sr.key === "o") val = c.o;
       else if (sr.key === "tank") val = c.tank;
       else if (sr.key === "heal") val = c.heal;
       else if (sr.key === "dps") val = c.dps;
       else if (sr.key === "t") val = c.t;
       else if (sr.key === "x") val = c.x;
       else val = c.none;
-      const meet = (sr.key === "o") && raidsByDate(dk).some(r => r.size <= c.o);
+      const meet = (sr.key === "people") && raidsByDate(dk).some(r => r.size <= c.people);
       html += '<td class="' + (meet?"meet":"") + '">' + (val===0?"":val) + '</td>';
     }
     html += '</tr>';
@@ -617,12 +735,13 @@ function renderAttendance(){
 }
 
 function countAvail(dk){
-  const c = { o:0, t:0, x:0, none:0, tank:0, heal:0, dps:0 };
+  const c = { o:0, t:0, x:0, none:0, tank:0, heal:0, dps:0,people:0 };
+  const people = new Set();
   S.players.forEach(p => (p.characters||[]).forEach(ch => {
     if (!ch.raid) return;
     const val = (ch.attendance||{})[dk] || "";
     if (val === "o") {
-      c.o++;
+      c.o++; people.add(p.id);
       const r = roleOf(ch);
       if (r === "坦克") c.tank++;
       else if (r === "治療") c.heal++;
@@ -631,11 +750,28 @@ function countAvail(dk){
     else if (val === "x") c.x++;
     else c.none++;
   }));
+  c.people = people.size;
   return c;
+}
+function daySummary(date){
+  const count = countAvail(date);
+  const raids = raidsByDate(date);
+  const lines = ["【魔獸永恆服出團】"+date];
+  raids.forEach(r => lines.push(r.dungeon+" · "+r.size+" 人"+(r.note ? " · "+r.note : "")));
+  if (!raids.length) lines.push("尚未安排副本");
+  lines.push("可出席："+count.people+" 位成員／"+count.o+" 隻角色（分身不重複計人數）");
+  S.players.forEach(p => {
+    const characters = (p.characters||[]).filter(c => c.raid && c.attendance?.[date] === "o");
+    if (characters.length) lines.push((p.name||"未命名成員")+"："+characters.map(charName).join("、"));
+  });
+  lines.push("https://maniamgood.github.io/raid-roster/");
+  return lines.join("\n");
 }
 
 /* ---------- 日期彈窗 ---------- */
 function openDay(dk){
+  const opening = !document.getElementById("modal").classList.contains("open");
+  if (opening) modalReturnFocus = document.activeElement;
   selectedDate = dk;
   const raids = raidsByDate(dk);
   const avail = [];
@@ -650,6 +786,7 @@ function openDay(dk){
   raids.forEach(r => {
     html += '<div class="raid-item"><span class="fullname">' + esc(r.dungeon) + '</span>' +
       '<span class="badge">' + esc(r.size) + ' 人</span>' +
+      '<span class="muted" data-raid-state="'+esc(r.id)+'">'+(dirtyRaids.has(r.id)?'尚未儲存':'')+'</span>' +
       (r.note ? '<span class="muted">' + esc(r.note) + '</span>' : '') +
       '<button class="danger small" data-delraid="' + esc(r.id) + '">刪除排團</button>' +
       '</div>';
@@ -668,11 +805,11 @@ function openDay(dk){
       '</div>';
   }
 
-  html += '<h3>可出席角色（' + avail.length + '）</h3>';
+  html += '<h3>可出席：'+new Set(avail.map(a => a.p.id)).size+' 位成員 · '+avail.length+' 隻角色</h3>';
   if (!avail.length) html += '<p class="muted">目前沒人填 ○。</p>';
   else {
-    ROLE_ORDER.forEach(role => {
-      const list = avail.filter(a => roleOf(a.ch) === role);
+    [...ROLE_ORDER,"未指定定位"].forEach(role => {
+      const list = avail.filter(a => (roleOf(a.ch)||"未指定定位") === role);
       if (!list.length) return;
       html += '<div style="margin-bottom:6px"><span class="role-badge role-' + role + '">' + role + '</span> ' +
         list.map(a => '<span class="avail-tag">' + esc(charName(a.ch)) + ' <span class="muted">(' + esc(a.p.name) + ')</span></span>').join(" ") +
@@ -680,9 +817,11 @@ function openDay(dk){
     });
   }
 
-  html += '<div class="row"><button class="ghost" data-close>關閉</button></div>';
+  html += '<div class="row"><button class="ghost" id="copyDayBtn">複製出團資訊</button><button class="ghost" data-close>關閉</button></div>';
   document.getElementById("modalBody").innerHTML = html;
   document.getElementById("modal").classList.add("open");
+  document.body.style.overflow = "hidden";
+  if (opening || !document.getElementById("modalBody").contains(document.activeElement)) document.getElementById("modalBody").querySelector("button,select")?.focus();
   const sz = document.getElementById("raidSize");
   const dun = document.getElementById("raidDungeon");
   if (dun) dun.addEventListener("change", () => {
@@ -698,8 +837,28 @@ function openDay(dk){
 
 /* ---------- 事件 ---------- */
 document.addEventListener("click", function(e){
+  if (e.target.closest("#copyDayBtn")) {
+    const text = daySummary(selectedDate);
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已複製，可貼到 Discord")).catch(() => prompt("請複製出團資訊",text));
+    else prompt("請複製出團資訊",text);
+    return;
+  }
   const monthButton = e.target.closest("[data-month-step]");
   if (monthButton) { stepMonth(Number(monthButton.dataset.monthStep)); return; }
+  const reloadPlayer = e.target.closest("[data-reloadplayer]");
+  if (reloadPlayer) {
+    const id = reloadPlayer.dataset.reloadplayer;
+    if (!conflicts.has(id) || !confirm("載入最新版本會捨棄這位成員尚未儲存的本機修改，確定繼續？")) return;
+    S.players = conflicts.get(id) ? S.players.map(p => p.id === id ? conflicts.get(id) : p) : S.players.filter(p => p.id !== id);
+    clearTimeout(saveTimers[id]); delete saveTimers[id]; dirty.delete(id); saveErrors.delete(id); conflicts.delete(id); mutationVersion++; render(); updateSyncStatus(); return;
+  }
+  const copyPlayer = e.target.closest("[data-copyplayer]");
+  if (copyPlayer) {
+    const text = JSON.stringify(playerById(copyPlayer.dataset.copyplayer),null,2);
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast("已複製，可先貼到筆記保留")).catch(() => prompt("請複製目前內容",text));
+    else prompt("請複製目前內容",text);
+    return;
+  }
   // tab
   const tb = e.target.closest("[data-tab]");
   if (tb) {
@@ -761,6 +920,7 @@ document.addEventListener("click", function(e){
   if (dp) { deletePlayerNow(dp.dataset.delplayer); return; }
   // 新增成員：共用編輯，不需要選擇身分。
   if (e.target.closest("#addPlayerBtn")) {
+    if (!ready) { toast("請等待資料載入完成"); return; }
     const name = prompt("輸入成員暱稱：");
     if (!name || !name.trim()) return;
     const p = { id:uid("p"), name:name.trim(), updatedAt:Date.now(), characters:[] };
@@ -772,7 +932,8 @@ document.addEventListener("click", function(e){
   // 排團
   if (e.target.closest("#raidAdd")) {
     const dun = document.getElementById("raidDungeon").value;
-    const sz = parseInt(document.getElementById("raidSize").value,10) || 5;
+    const sz = Number(document.getElementById("raidSize").value);
+    if (!dun || dun === "__custom" || !Number.isInteger(sz) || sz < 1 || sz > 40) { toast("請選擇副本，並填寫 1 到 40 的整數人數"); return; }
     const note = document.getElementById("raidNote").value.trim();
     const raid = { id: uid("r"), date: selectedDate, dungeon: dun, size: sz, note: note };
     S.raids.push(raid);
@@ -785,8 +946,7 @@ document.addEventListener("click", function(e){
   if (dr) { deleteRaidNow(dr.dataset.delraid); return; }
   // 關閉彈窗
   if (e.target.id === "modal" || e.target.closest("[data-close]")) {
-    document.getElementById("modal").classList.remove("open");
-    render();
+    closeDay();
     return;
   }
   // 手動儲存
@@ -796,7 +956,7 @@ document.addEventListener("click", function(e){
     const cur = document.documentElement.getAttribute("data-theme");
     const next = cur === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("theme", next);
+    storageSet("theme", next);
     e.target.closest("#themeBtn").textContent = next === "dark" ? "切換淺色" : "切換深色";
     return;
   }
@@ -804,7 +964,7 @@ document.addEventListener("click", function(e){
   if (e.target.closest("#setupSave")) {
     const u = document.getElementById("setupUrl").value.trim();
     if (!u) { toast("請貼上網址"); return; }
-    localStorage.setItem("scriptUrl", u);
+    storageSet("scriptUrl", u);
     SCRIPT_URL = u;
     document.getElementById("setup").hidden = true;
     document.getElementById("app").hidden = false;
@@ -820,7 +980,6 @@ document.addEventListener("change", function(e){
     const p = playerById(pf.dataset.pid);
     if (p) {
       p[pf.dataset.field] = pf.value;
-      render();
       savePlayerNow(p);
     }
     return;
@@ -833,13 +992,17 @@ document.addEventListener("change", function(e){
     if (p && ch) {
       const f = cf.dataset.field;
       if (f === "raid") ch.raid = cf.value === "1";
-      else if (f === "ilvl") ch.ilvl = cf.value === "" ? "" : parseInt(cf.value,10);
+      else if (f === "ilvl") {
+        const value = cf.value === "" ? "" : Number(cf.value);
+        if (value !== "" && (!Number.isInteger(value) || value < 0 || value > 9999)) { toast("裝等請填寫 0 到 9999 的整數"); cf.value = ch.ilvl; return; }
+        ch.ilvl = value;
+      }
       else ch[f] = cf.value;
       if (f === "class") {
         const specs = CLASS_SPECS[ch.class] || [];
         if (!specs.includes(ch.spec)) ch.spec = specs[0] || "";
       }
-      render();
+      if (["class","spec","raid"].includes(f)) render();
       queueSavePlayer(p.id);
     }
     return;
@@ -863,9 +1026,31 @@ document.addEventListener("input", function(e){
   }
 });
 
+function closeDay(){
+  document.getElementById("modal").classList.remove("open"); document.body.style.overflow = "";
+  render();
+  if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
+  else document.querySelector('.day-button[data-date="'+selectedDate+'"]')?.focus();
+}
+document.addEventListener("keydown",event => {
+  if (!document.getElementById("modal").classList.contains("open")) return;
+  if (event.key === "Escape") { event.preventDefault(); closeDay(); }
+  if (event.key === "Tab") {
+    const nodes = [...document.getElementById("modalBody").querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled])")];
+    const first = nodes[0], last = nodes[nodes.length-1];
+    if (!document.getElementById("modalBody").contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+    else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }
+});
+window.addEventListener("beforeunload",event => {
+  if (pending || dirty.size || dirtyRaids.size) { event.preventDefault(); event.returnValue = ""; }
+});
+window.addEventListener("online",() => { if (dirty.size || dirtyRaids.size) saveAll(); else load(); });
+
 /* ---------- 啟動 ---------- */
 (function init(){
-  const theme = localStorage.getItem("theme");
+  const theme = storageGet("theme");
   if (theme === "dark" || theme === "light") {
     document.documentElement.setAttribute("data-theme", theme);
   } else {
@@ -873,7 +1058,7 @@ document.addEventListener("input", function(e){
   }
   document.getElementById("themeBtn").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "切換淺色" : "切換深色";
 
-  SCRIPT_URL = HARDCODED_URL || localStorage.getItem("scriptUrl") || "";
+  SCRIPT_URL = HARDCODED_URL || storageGet("scriptUrl") || "";
   if (!SCRIPT_URL) {
     document.getElementById("setup").hidden = false;
     return;

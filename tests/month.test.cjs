@@ -11,8 +11,11 @@ function app(month) {
   const requests = [];
   const state = { month, players: [], raids: [] };
   const context = vm.createContext({
+    window: { addEventListener() {} },
+    AbortController,
     document: {
       addEventListener() {},
+      querySelectorAll: () => [],
       activeElement: { matches: () => false },
       getElementById: () => ({ classList: { contains: () => false } })
     },
